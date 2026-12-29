@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2026 Book Ranking — Literary Reading Log</title>
+  <title>My Book Ranking — Literary Reading Log</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -288,8 +288,26 @@
     .cover-option-card.is-selected {
       border-color: #b55b3d;
       background-color: rgba(181, 91, 61, 0.06);
+    }
+    .cover-option-card .selected-check {
+      display: none;
+    }
+    .cover-option-card.is-selected .selected-check {
+      display: flex;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-terracotta/20 selection:text-ink">
+  <!-- Top Header -->
+  <header class="border-b border-hairline bg-parchment/92 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-4 sm:py-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-[0.14em] text-terracotta mb-1 flex items-center gap-1.5">
+            <span>Personal Reading Ledger</span>
+          </div>
           <h1 id="page-title" class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink leading-none">
-            2026 Book Ranking
+            My Book Ranking
           </h1>
           <div class="flex flex-wrap items-center gap-2 mt-2">
             <label for="list-switcher" class="sr-only">Switch reading list</label>
@@ -316,7 +334,7 @@
             </button>
           </div>
           <p class="text-sm text-inkMuted mt-1.5">
-            Drag cards or type a rank # to jump directly, and jot down thoughts right on each card.
+            Browse your lists, drag cards or type a rank # to jump directly, and jot down thoughts right on each card.
           </p>
         </div>
 
@@ -324,12 +342,28 @@
         <div class="flex flex-wrap items-center gap-2.5">
           <div class="inline-flex p-1 bg-parchmentDark rounded-xl border border-hairline" role="tablist" aria-label="Ranking View">
             <button
-              id="btn-view-list"
+              id="btn-view-lists"
               type="button"
               role="tab"
               aria-selected="true"
-              onclick="switchView('list')"
+              onclick="switchView('lists')"
               class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-white text-ink shadow-sm"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+              </svg>
+              <span>Your Lists</span>
+            </button>
+            <button
+              id="btn-view-list"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              onclick="switchView('list')"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-inkMuted hover:text-ink"
             >
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="8" y1="6" x2="21" y2="6" />
@@ -541,6 +575,21 @@
           <span>Copy List</span>
         </button>
 
+        <!-- Paste Text List Button -->
+        <button
+          id="btn-paste-list"
+          type="button"
+          onclick="openPasteListModal()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm font-medium text-ink hover:bg-parchmentDark/60 transition-colors shadow-sm"
+          title="Paste a text list to add multiple books at once"
+        >
+          <svg class="w-4 h-4 text-terracotta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+          </svg>
+          <span>Paste List</span>
+        </button>
+
         <!-- Data / More Menu -->
         <div class="relative">
           <button
@@ -633,8 +682,26 @@
       <button type="button" onclick="clearSearch()" class="text-xs font-semibold text-terracotta hover:underline shrink-0">Clear filter</button>
     </div>
 
+    <!-- VIEW 0: YOUR LISTS (DEFAULT HOME VIEW WITH COVER COLLAGES) -->
+    <section id="view-lists" aria-label="Your Reading Lists">
+      <div class="flex items-center justify-between gap-2 mb-4 px-1">
+        <div>
+          <h2 class="font-serif text-xl sm:text-2xl font-semibold text-ink">Your Lists</h2>
+          <p class="text-xs text-inkMuted mt-0.5">Select a list to view and rank its books.</p>
+        </div>
+        <button
+          type="button"
+          onclick="openNewListModal()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-hairline text-xs sm:text-sm font-semibold text-ink hover:bg-parchmentDark transition-colors shadow-sm"
+        >
+          <span>+ New List</span>
+        </button>
+      </div>
+      <div id="lists-grid-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
     <!-- VIEW 1: RANKED LIST -->
-    <section id="view-list" aria-label="Ranked Book List">
+    <section id="view-list" class="hidden" aria-label="Ranked Book List">
       <div class="flex items-center justify-between gap-2 mb-2.5 px-1">
         <p class="text-xs text-inkFaint">
           Drag cards or type a rank <span class="font-semibold text-inkMuted">#</span> to jump directly.
@@ -770,6 +837,32 @@
             placeholder="Write your thoughts, favorite quotes, or takeaways..."
             class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink placeholder:text-inkFaint focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15 resize-y"
           ></textarea>
+        </div>
+
+        <div>
+          <label for="form-rating" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1.5">
+            Score / 5 Stars (Optional)
+          </label>
+          <div class="flex items-center gap-3">
+            <div id="form-star-widget" class="inline-flex items-center gap-0.5" onmouseleave="resetModalStarHover()"></div>
+            <input
+              id="form-rating"
+              type="number"
+              min="0"
+              max="5"
+              step="0.01"
+              placeholder="e.g., 3.53"
+              oninput="syncModalRatingFromInput(this.value)"
+              class="w-24 px-3 py-1.5 rounded-lg bg-white border border-hairline text-sm font-semibold text-ink tabular-nums focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+            />
+            <button
+              type="button"
+              onclick="clearModalRating()"
+              class="text-xs font-medium text-inkMuted hover:text-terracotta transition-colors"
+            >
+              Clear
+            </button>
+          </div>
         </div>
 
         <div>
@@ -1182,12 +1275,213 @@
     </div>
   </div>
 
+  <!-- Bulk Paste List Modal -->
+  <div id="paste-list-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="paste-list-modal-title" onclick="if (event.target === this) closePasteListModal()">
+    <div class="animate-modal bg-parchment border border-hairline rounded-2xl shadow-dragging w-full max-w-lg p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="paste-list-modal-title" class="font-serif text-xl font-semibold text-ink">Paste Book List</h2>
+          <p class="text-xs text-inkMuted mt-1 leading-relaxed">
+            Paste one book per line. Supports numbered lists, bullets, <span class="font-semibold text-ink">Title - Author</span>, <span class="font-semibold text-ink">Title by Author</span>, or optional dates in parentheses.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="closePasteListModal()"
+          class="p-1.5 rounded-lg text-inkMuted hover:text-ink hover:bg-parchmentDark transition-colors shrink-0"
+          aria-label="Close paste list modal"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <textarea
+          id="paste-list-input"
+          rows="8"
+          oninput="updatePasteListPreview()"
+          placeholder="1. Piranesi — Susanna Clarke (19 December 2026)&#10;2. Babel - R.F. Kuang&#10;The Anthropocene Reviewed by John Green&#10;Dungeon Crawler Carl"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink placeholder:text-inkFaint font-sans leading-relaxed focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15 resize-y"
+        ></textarea>
+        <div class="flex items-center justify-between text-xs text-inkMuted px-0.5">
+          <span id="paste-list-count">0 books detected</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="paste-list-auto-cover" type="checkbox" checked class="rounded border-hairline text-terracotta focus:ring-terracotta/30" />
+            <span>Auto-fetch covers</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="paste-list-preview" class="hidden max-h-[150px] overflow-y-auto rounded-xl bg-white/80 border border-hairline divide-y divide-hairline/70"></div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-hairline">
+        <button
+          type="button"
+          onclick="closePasteListModal()"
+          class="px-4 py-2 rounded-xl bg-white border border-hairline text-sm font-medium text-inkMuted hover:text-ink hover:bg-parchmentDark transition-colors"
+        >
+          Cancel
+        </button>
+        <button
+          id="btn-import-pasted"
+          type="button"
+          onclick="importPastedBookList()"
+          disabled
+          class="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-40 disabled:pointer-events-none"
+        >
+          Add Books
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Floating Toast Container -->
   <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none px-4 w-full max-w-md"></div>
 
   <!-- Supabase JS Client (v2) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    // =========================================================================
+    // 1. CONSTANTS, PALETTE, TIERS & INITIAL 23 BOOKS
+    // =========================================================================
+    const STORAGE_KEY = 'book_ranking_2026_v1';
+
+    const SPINE_PALETTE = [
+      { name: 'Terracotta', hex: '#b55b3d' },
+      { name: 'Forest', hex: '#4f6d5a' },
+      { name: 'Navy', hex: '#2c4257' },
+      { name: 'Plum', hex: '#6e4555' },
+      { name: 'Ochre', hex: '#c68b2c' },
+      { name: 'Slate', hex: '#52606d' },
+      { name: 'Burgundy', hex: '#7c2f3b' },
+      { name: 'Teal', hex: '#2f6f73' },
+    ];
+
+    const TIER_DEFS = [
+      { id: 'S', label: 'S', subtitle: 'All-time favorites', color: '#9c7208', bg: '#fbf3dc' },
+      { id: 'A', label: 'A', subtitle: 'Loved it', color: '#96472d', bg: '#faece7' },
+      { id: 'B', label: 'B', subtitle: 'Really good', color: '#3b5b47', bg: '#eaf1ec' },
+      { id: 'C', label: 'C', subtitle: 'Solid read', color: '#3c5468', bg: '#ebf0f4' },
+      { id: 'D', label: 'D', subtitle: 'Mixed feelings', color: '#6e655b', bg: '#f1ebe0' },
+      { id: 'unranked', label: '—', subtitle: 'Unranked pool', color: '#8a8075', bg: '#f7f3ec' },
+    ];
+
+    const VERIFIED_PRH_ISBNS = new Set([
+      '9780385546898', // The Secret of Secrets
+      '9780771019098', // Brother
+      '9780385686174', // Fifteen Dogs
+      '9780771077272', // Bellevue Square
+      '9780771018664', // Childhood
+      '9780593820247', // Dungeon Crawler Carl
+      '9780593334911', // The Anthropocene Reviewed
+      '9780593470473', // Martyr!
+    ]);
+
+    const ORIGINAL_BOOKS_DATA = [
+      { title: 'The Secret of Secrets', author: 'Dan Brown', dateFinished: '', isbn: '9780385546898', editionLabel: 'Hardcover (CA/NA)', editionRegion: 'CA', editionFormat: 'hardcover' },
+      { title: 'Brother', author: 'David Chiandry', dateFinished: '', isbn: '9780771019098', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
+      { title: 'The Witch of Portobello', author: 'Paulo Coelho', dateFinished: '04 June 2026', isbn: '9780061338816', editionLabel: 'Paperback (NA)', editionRegion: 'NA', editionFormat: 'paperback' },
+      { title: 'Yellowface', author: 'RF Kuang', dateFinished: '07 June 2026', isbn: '9780063250833', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Fifteen Dogs', author: 'Andre Alexis', dateFinished: '', isbn: '9780385686174', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
+      { title: 'America Is Not The Heart', author: 'Elaine Castillo', dateFinished: '28 June 2026', isbn: '9780735222410', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Scarborough', author: 'Catherine Hernandez', dateFinished: '', isbn: '9781551526775', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
+      { title: 'The Hallmarked Man', author: 'Robert Galbraith', dateFinished: '17 August 2026', isbn: '9780316590297', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Crying in H Mart', author: 'Michelle Zauner', dateFinished: '03 September 2026', isbn: '9780525657743', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Babel', author: 'R.F. Kuang', dateFinished: '15 September 2026', isbn: '9780063021426', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Hollywood, Ending', author: 'John Green', dateFinished: '25 September 2026', isbn: '', editionLabel: '', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'This Is How You Lose The Time War', author: 'Amal El-Mohtar and Max Gladstone', dateFinished: '27 September 2026', isbn: '9781534430990', editionLabel: 'Paperback (NA)', editionRegion: 'NA', editionFormat: 'paperback' },
+      { title: 'Martyr!', author: 'Kaveh Akbar', dateFinished: '06 October 2026', isbn: '9780593470473', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Bellevue Square', author: 'Michael Redhill', dateFinished: '11 October 2026', isbn: '9780771077272', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
+      { title: 'In The Beauty Of Their Dreams', author: 'Brenda Zosky Proulx', dateFinished: '11 November 2026', isbn: '', editionLabel: '', editionRegion: 'CA', editionFormat: 'paperback' },
+      { title: 'The Anthropocene Reviewed', author: 'John Green', dateFinished: '16 November 2026', isbn: '9780593334911', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Pastoral', author: 'Andre Alexis', dateFinished: '20 November 2026', isbn: '9781552452868', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
+      { title: 'The Invention of Hugo Cabret', author: 'Brian Selznick', dateFinished: '22 November 2026', isbn: '9780439813785', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Dungeon Crawler Carl', author: 'Matt Dinniman', dateFinished: '30 November 2026', isbn: '9780593820247', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Nineteen Eighty-Four', author: 'George Orwell', dateFinished: '07 December 2026', isbn: '9780141036144', editionLabel: 'Paperback (CA/UK)', editionRegion: 'CA', editionFormat: 'paperback' },
+      { title: 'The Blood of Olympus', author: 'Rick Riordan', dateFinished: '15 December 2026', isbn: '9781423146735', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Piranesi', author: 'Susanna Clarke', dateFinished: '19 December 2026', isbn: '9781635575637', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'Childhood', author: 'Andre Alexis', dateFinished: '24 December 2026', isbn: '9780771018664', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
+    ];
+
+    function normalizeTitleKey(title) {
+      return String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+
+    const ORIGINAL_BOOK_META_BY_TITLE = new Map(
+      ORIGINAL_BOOKS_DATA.map(b => [normalizeTitleKey(b.title), b])
+    );
+
+    function normalizeBookThoughts(base, index = 0) {
+      const b = base && typeof base === 'object' ? { ...base } : {};
+      const title = String(b.title || 'Untitled').trim();
+      const meta = ORIGINAL_BOOK_META_BY_TITLE.get(normalizeTitleKey(title));
+      const parsedRating = (b.rating !== '' && b.rating !== null && b.rating !== undefined && !Number.isNaN(Number(b.rating)))
+        ? Math.max(0, Math.min(5, Math.round(Number(b.rating) * 100) / 100))
+        : null;
+      return {
+        id: b.id || `bk_${Date.now()}_${index}`,
+        title,
+        author: String(b.author || '').trim(),
+        dateFinished: String(b.dateFinished || '').trim(),
+        thoughts: String(b.thoughts || ''),
+        rating: parsedRating,
+        color: b.color || SPINE_PALETTE[index % SPINE_PALETTE.length].hex,
+        coverUrl: String(b.coverUrl || '').trim(),
+        autoCoverUrl: String(b.autoCoverUrl || '').trim(),
+        isbn: String(b.isbn || (meta && meta.isbn) || '').trim(),
+        coverLabel: String(b.coverLabel || (meta && meta.editionLabel) || '').trim(),
+        coverRegion: String(b.coverRegion || (meta && meta.editionRegion) || '').trim(),
+        coverFormat: String(b.coverFormat || (meta && meta.editionFormat) || '').trim(),
+        coverSelectedManually: Boolean(b.coverSelectedManually || b.coverUrl),
+        useStyledCover: Boolean(b.useStyledCover),
+      };
+    }
+
+    function buildStarter2026State() {
+      const books = ORIGINAL_BOOKS_DATA.map((item, idx) =>
+        normalizeBookThoughts({ ...item, id: `bk_init_${idx + 1}` }, idx)
+      );
+      const tiers = { S: [], A: [], B: [], C: [], D: [], unranked: books.map(b => b.id) };
+      return {
+        view: 'lists',
+        showThoughts: true,
+        activeListId: 'list_2026',
+        lists: [{ id: 'list_2026', name: '2026 Reads', books, tiers }],
+        books,
+        tiers,
+      };
+    }
+
+    function buildInitialState() {
+      // New users start with an empty workspace so they can create their own list
+      return {
+        view: 'lists',
+        showThoughts: true,
+        activeListId: '',
+        lists: [],
+        books: [],
+        tiers: { S: [], A: [], B: [], C: [], D: [], unranked: [] },
+      };
+    }
+
+    function buildInitialState() {
+      const books = ORIGINAL_BOOKS_DATA.map((item, idx) =>
+        normalizeBookThoughts({ ...item, id: `bk_init_${idx + 1}` }, idx)
+      );
+      const tiers = { S: [], A: [], B: [], C: [], D: [], unranked: books.map(b => b.id) };
+      return {
+        view: 'lists',
+        showThoughts: true,
+        activeListId: 'list_2026',
+        lists: [{ id: 'list_2026', name: '2026 Reads', books, tiers }],
+        books,
+        tiers,
+      };
+    }
+
     // =========================================================================
     // 2. APPLICATION STATE, MULTI-LIST SUPPORT & PERSISTENCE
     // =========================================================================
@@ -1196,25 +1490,34 @@
 
     function ensureMultiListState(target) {
       if (!target || typeof target !== 'object') return target;
-      if (!Array.isArray(target.lists) || target.lists.length === 0) {
-        const defaultBooks = Array.isArray(target.books) ? target.books : [];
-        const defaultTiers = target.tiers && typeof target.tiers === 'object'
-          ? target.tiers
-          : { S: [], A: [], B: [], C: [], D: [], unranked: defaultBooks.map(b => b.id) };
-        target.lists = [
-          {
-            id: 'list_2026',
-            name: '2026 Book Ranking',
-            books: defaultBooks,
-            tiers: defaultTiers,
-          },
-        ];
-        target.activeListId = 'list_2026';
+      if (!Array.isArray(target.lists)) {
+        if (Array.isArray(target.books) && target.books.length > 0) {
+          const defaultBooks = target.books;
+          const defaultTiers = target.tiers && typeof target.tiers === 'object'
+            ? target.tiers
+            : { S: [], A: [], B: [], C: [], D: [], unranked: defaultBooks.map(b => b.id) };
+          target.lists = [
+            {
+              id: 'list_2026',
+              name: '2026 Reads',
+              books: defaultBooks,
+              tiers: defaultTiers,
+            },
+          ];
+          target.activeListId = 'list_2026';
+        } else {
+          target.lists = [];
+          target.activeListId = '';
+        }
       }
 
       target.lists.forEach((lst, li) => {
         if (!lst.id) lst.id = `list_${Date.now()}_${li}`;
         if (!lst.name) lst.name = `Reading List ${li + 1}`;
+        // Automatically migrate old default name to "2026 Reads"
+        if (lst.id === 'list_2026' && lst.name === '2026 Book Ranking') {
+          lst.name = '2026 Reads';
+        }
         lst.books = Array.isArray(lst.books)
           ? lst.books.map((b, i) => normalizeBookThoughts(b, i))
           : [];
@@ -1222,6 +1525,13 @@
         syncTiersWithBooks(temp);
         lst.tiers = temp.tiers;
       });
+
+      if (target.lists.length === 0) {
+        target.activeListId = '';
+        target.books = [];
+        target.tiers = { S: [], A: [], B: [], C: [], D: [], unranked: [] };
+        return target;
+      }
 
       let active = target.lists.find(l => l.id === target.activeListId);
       if (!active) {
@@ -1245,14 +1555,13 @@
 
     function getActiveListName() {
       const active = (state.lists || []).find(l => l.id === state.activeListId);
-      return active ? active.name : '2026 Book Ranking';
+      return active ? active.name : '2026 Reads';
     }
 
     function renderListSwitcherUI() {
       const titleEl = document.getElementById('page-title');
-      const activeName = getActiveListName();
-      if (titleEl) titleEl.textContent = activeName;
-      document.title = `${activeName} — Literary Reading Log`;
+      if (titleEl) titleEl.textContent = 'My Book Ranking';
+      document.title = 'My Book Ranking — Literary Reading Log';
 
       const select = document.getElementById('list-switcher');
       if (select && Array.isArray(state.lists)) {
@@ -1261,6 +1570,76 @@
           return `<option value="${escapeHtml(l.id)}" ${sel}>${escapeHtml(l.name)} (${l.books.length})</option>`;
         }).join('');
       }
+    }
+
+    function openListFromGrid(listId) {
+      switchActiveList(listId);
+      switchView('list');
+    }
+
+    function renderListsGrid() {
+      const container = document.getElementById('lists-grid-container');
+      if (!container) return;
+
+      const lists = Array.isArray(state.lists) ? state.lists : [];
+      const cardsHtml = lists.map(lst => {
+        const isCurrent = lst.id === state.activeListId;
+        const books = Array.isArray(lst.books) ? lst.books : [];
+        const topFour = books.slice(0, 4);
+        const collageCells = [0, 1, 2, 3].map(i => {
+          const b = topFour[i];
+          if (!b) {
+            return `<div class="w-full h-full bg-parchmentDark/60 flex items-center justify-center text-inkFaint/40 text-xs font-serif">—</div>`;
+          }
+          const url = getCoverUrlForBook(b);
+          return `
+            <div class="relative w-full h-full overflow-hidden bg-parchmentDark">
+              ${buildStyledCoverHtml(b, true)}
+              ${url ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(b.title)}" loading="lazy" class="book-cover-img w-full h-full object-cover absolute inset-0" onerror="this.style.display='none'" />` : ''}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="group bg-white border ${isCurrent ? 'border-terracotta/60 ring-1 ring-terracotta/15' : 'border-hairline'} rounded-2xl overflow-hidden shadow-editorial hover:shadow-editorialHover transition-all flex flex-col">
+            <button
+              type="button"
+              onclick="openListFromGrid('${escapeHtml(lst.id)}')"
+              class="w-full aspect-[4/3] grid grid-cols-2 grid-rows-2 gap-0.5 bg-hairline overflow-hidden text-left cursor-pointer"
+              aria-label="Open ${escapeHtml(lst.name)}"
+            >
+              ${collageCells}
+            </button>
+            <div class="p-4 flex items-center justify-between gap-3">
+              <button type="button" onclick="openListFromGrid('${escapeHtml(lst.id)}')" class="min-w-0 text-left flex-1">
+                <h3 class="font-serif text-lg font-semibold text-ink truncate group-hover:text-terracotta transition-colors">${escapeHtml(lst.name)}</h3>
+                <p class="text-xs text-inkMuted mt-0.5">${books.length} ${books.length === 1 ? 'book' : 'books'}</p>
+              </button>
+              <button
+                type="button"
+                onclick="openListFromGrid('${escapeHtml(lst.id)}')"
+                class="px-3 py-1.5 rounded-lg bg-parchmentDark hover:bg-terracotta hover:text-white text-xs font-semibold text-ink transition-colors shrink-0"
+              >
+                Open
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const addCardHtml = `
+        <button
+          type="button"
+          onclick="openNewListModal()"
+          class="min-h-[220px] rounded-2xl border-2 border-dashed border-hairline hover:border-terracotta/60 bg-white/50 hover:bg-white transition-all flex flex-col items-center justify-center gap-2 p-6 text-inkMuted hover:text-terracotta"
+        >
+          <div class="w-11 h-11 rounded-full bg-parchmentDark flex items-center justify-center text-2xl font-light leading-none">+</div>
+          <span class="font-serif text-lg font-semibold">Create New List</span>
+          <span class="text-xs text-inkFaint">e.g., 2025 Reads, All-Time Favorites</span>
+        </button>
+      `;
+
+      container.innerHTML = cardsHtml + addCardHtml;
     }
 
     function switchActiveList(listId) {
@@ -1393,7 +1772,7 @@
           return ensureMultiListState(buildInitialState());
         }
 
-        parsed.view = parsed.view === 'tier' ? 'tier' : 'list';
+        parsed.view = ['lists', 'list', 'tier'].includes(parsed.view) ? parsed.view : 'lists';
         if (typeof parsed.showThoughts !== 'boolean') parsed.showThoughts = true;
         return ensureMultiListState(parsed);
       } catch (err) {
@@ -1418,37 +1797,162 @@
     }
 
     // =========================================================================
-    // START BLANK / CLEAR ALL & PHONE SYNC HELPERS
+    // 8. RANKED LIST RENDERING, STAR RATINGS, INLINE THOUGHTS & RANK INPUT
     // =========================================================================
-    function openClearAllModal() {
-      const dd = document.getElementById('data-dropdown');
-      if (dd) dd.classList.add('hidden');
-      const modal = document.getElementById('clear-all-modal');
-      if (modal) modal.classList.remove('hidden');
+    const savedIndicators = new Map();
+
+    function formatRatingValue(val) {
+      if (val === null || val === undefined || val === '' || Number.isNaN(Number(val))) return '';
+      const clamped = Math.max(0, Math.min(5, Math.round(Number(val) * 100) / 100));
+      return Number.isInteger(clamped) ? String(clamped) : String(clamped).replace(/(\.\d*?[1-9])0+$/, '$1');
     }
 
-    function closeClearAllModal() {
-      const modal = document.getElementById('clear-all-modal');
-      if (modal) modal.classList.add('hidden');
+    function renderStarSvgs(ratingValue, sizePx = 16) {
+      const val = (ratingValue !== null && ratingValue !== undefined && !Number.isNaN(Number(ratingValue)))
+        ? Math.max(0, Math.min(5, Number(ratingValue)))
+        : 0;
+      let html = '';
+      for (let i = 1; i <= 5; i++) {
+        const fillPct = Math.max(0, Math.min(100, (val - (i - 1)) * 100));
+        const gradId = `star_g_${i}_${Math.round(fillPct)}_${sizePx}`;
+        html += `
+          <svg width="${sizePx}" height="${sizePx}" viewBox="0 0 24 24" class="shrink-0 pointer-events-none">
+            <defs>
+              <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="${fillPct}%" stop-color="#c68b2c" />
+                <stop offset="${fillPct}%" stop-color="#dfd7c8" />
+              </linearGradient>
+            </defs>
+            <path fill="url(#${gradId})" d="M12 2.2l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.09l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.2z" />
+          </svg>
+        `;
+      }
+      return html;
     }
 
-    function confirmClearAllBooks() {
-      const prevSnapshot = JSON.parse(JSON.stringify(state));
-      state.books = [];
-      state.tiers = { S: [], A: [], B: [], C: [], D: [], unranked: [] };
+    function getHalfStarFromEvent(event, containerEl) {
+      const rect = containerEl.getBoundingClientRect();
+      const relX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
+      const raw = (relX / Math.max(1, rect.width)) * 5;
+      return Math.max(0.5, Math.min(5, Math.ceil(raw * 2) / 2));
+    }
+
+    function handleCardStarHover(event, containerEl) {
+      const previewVal = getHalfStarFromEvent(event, containerEl);
+      containerEl.innerHTML = renderStarSvgs(previewVal, 16);
+    }
+
+    function resetCardStarHover(bookId, containerEl) {
+      const book = state.books.find(b => b.id === bookId);
+      containerEl.innerHTML = renderStarSvgs(book ? book.rating : null, 16);
+    }
+
+    function setBookStarRating(event, bookId, containerEl) {
+      const val = getHalfStarFromEvent(event, containerEl);
+      updateBookRating(bookId, val);
+    }
+
+    function updateBookRating(bookId, rawValue) {
+      const book = state.books.find(b => b.id === bookId);
+      if (!book) return;
+      if (rawValue === '' || rawValue === null || rawValue === undefined) {
+        book.rating = null;
+      } else {
+        const num = Number(rawValue);
+        if (!Number.isFinite(num)) return;
+        book.rating = Math.max(0, Math.min(5, Math.round(num * 100) / 100));
+      }
       saveState();
-      closeClearAllModal();
-      if (typeof renderAll === 'function') renderAll();
-      if (typeof showToast === 'function') {
-        showToast('All books cleared. Ready to start a fresh list!', {
-          undoLabel: 'Undo',
-          onUndo: () => {
-            state = prevSnapshot;
+      renderRankedList();
+    }
+
+    let modalRatingValue = null;
+
+    function renderModalStarWidget(displayVal) {
+      const el = document.getElementById('form-star-widget');
+      if (!el) return;
+      el.innerHTML = renderStarSvgs(displayVal, 20);
+      el.onmousemove = (e) => {
+        el.innerHTML = renderStarSvgs(getHalfStarFromEvent(e, el), 20);
+      };
+      el.onclick = (e) => {
+        const v = getHalfStarFromEvent(e, el);
+        modalRatingValue = v;
+        const input = document.getElementById('form-rating');
+        if (input) input.value = formatRatingValue(v);
+        renderModalStarWidget(v);
+      };
+    }
+
+    function resetModalStarHover() {
+      renderModalStarWidget(modalRatingValue);
+    }
+
+    function syncModalRatingFromInput(rawVal) {
+      if (rawVal === '' || rawVal === null) {
+        modalRatingValue = null;
+        renderModalStarWidget(null);
+        return;
+      }
+      const num = Number(rawVal);
+      if (Number.isFinite(num)) {
+        modalRatingValue = Math.max(0, Math.min(5, Math.round(num * 100) / 100));
+        renderModalStarWidget(modalRatingValue);
+      }
+    }
+
+    function clearModalRating() {
+      modalRatingValue = null;
+      const input = document.getElementById('form-rating');
+      if (input) input.value = '';
+      renderModalStarWidget(null);
+    }
+
+    async function autoFetchCoverForNewBook(bookId) {
+      const book = state.books.find(b => b.id === bookId);
+      if (!book || book.coverSelectedManually || book.coverUrl || book.useStyledCover) return;
+
+      const q = encodeURIComponent(`${book.title} ${book.author}`.trim());
+      // 1. Try Open Library search first
+      try {
+        const res = await fetch(`https://openlibrary.org/search.json?q=${q}&limit=5`);
+        if (res.ok) {
+          const data = await res.json();
+          const hit = (data.docs || []).find(d => d.cover_i || (Array.isArray(d.isbn) && d.isbn.length));
+          if (hit) {
+            if (Array.isArray(hit.isbn) && hit.isbn[0]) {
+              book.isbn = normalizeIsbn(hit.isbn[0]) || book.isbn;
+            }
+            if (hit.cover_i) {
+              book.autoCoverUrl = `https://covers.openlibrary.org/b/id/${hit.cover_i}-L.jpg`;
+              book.coverLabel = book.coverLabel || 'Auto-matched edition';
+              saveState();
+              renderAll();
+              return;
+            }
+          }
+        }
+      } catch (err) {
+        // Fall through to Google Books
+      }
+
+      // 2. Fallback to Google Books API (prioritizing Canada/NA)
+      try {
+        const gRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${q}&country=CA&maxResults=5`);
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          const item = (gData.items || []).find(it => it?.volumeInfo?.imageLinks?.thumbnail);
+          if (item) {
+            const thumb = String(item.volumeInfo.imageLinks.thumbnail).replace(/^http:\/\//i, 'https://');
+            book.autoCoverUrl = thumb;
+            book.coverLabel = book.coverLabel || 'Google Books (CA/NA)';
+            book.coverRegion = book.coverRegion || 'CA';
             saveState();
-            if (typeof renderAll === 'function') renderAll();
-          },
-          duration: 6000,
-        });
+            renderAll();
+          }
+        }
+      } catch (err) {
+        // Leave styled cover fallback in place
       }
     }
 
@@ -1669,119 +2173,105 @@
         'January', 'February', 'March', 'April', 'May', 'June',
         'July', 'August', 'September', 'October', 'November', 'December',
       ];
-      return `${String(day).padStart(2, '0')} ${months[month]} ${year}`;
+      const dd = String(day).padStart(2, '0');
+      return `${dd} ${months[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`;
     }
 
-    function syncDateFromPicker(isoValue) {
-      const displayInput = document.getElementById('form-date-text');
-      if (displayInput && isoValue) {
-        displayInput.value = formatPickerDateToDisplay(isoValue);
+    function syncDateFromPicker(isoDate) {
+      const textInput = document.getElementById('form-date-text');
+      if (textInput && isoDate) {
+        textInput.value = formatPickerDateToDisplay(isoDate);
       }
     }
 
     // =========================================================================
-    // 4. DISMISSIBLE TOAST NOTIFICATIONS
+    // 4. TOAST NOTIFICATIONS
     // =========================================================================
-    const activeToasts = new Map();
-
-    function dismissToast(id) {
-      const entry = activeToasts.get(id);
-      if (!entry) return;
-      clearTimeout(entry.timer);
-      activeToasts.delete(id);
-      const el = entry.el;
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(10px)';
-      setTimeout(() => el.remove(), 180);
-    }
-
     function showToast(message, options = {}) {
       const container = document.getElementById('toast-container');
       if (!container) return;
 
-      const key = options.key || `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      if (activeToasts.has(key)) {
-        dismissToast(key);
+      const { undoLabel, onUndo, duration = 3500, key } = options;
+      if (key) {
+        container.querySelectorAll(`[data-toast-key="${key}"]`).forEach(el => el.remove());
       }
 
-      const duration = typeof options.duration === 'number' ? options.duration : 4200;
       const toast = document.createElement('div');
-      toast.className = 'animate-toast pointer-events-auto w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-ink text-parchment text-xs sm:text-sm shadow-dragging border border-white/10 transition-all duration-200';
+      if (key) toast.setAttribute('data-toast-key', key);
+      toast.className = 'animate-toast pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-ink text-parchment text-xs sm:text-sm font-medium shadow-dragging max-w-full';
 
       const textSpan = document.createElement('span');
-      textSpan.className = 'leading-snug flex-1';
       textSpan.textContent = message;
       toast.appendChild(textSpan);
 
-      const actionsWrap = document.createElement('div');
-      actionsWrap.className = 'flex items-center gap-2 shrink-0';
+      const actions = document.createElement('div');
+      actions.className = 'flex items-center gap-2 shrink-0';
 
-      if (options.undoLabel && typeof options.onUndo === 'function') {
+      if (undoLabel && typeof onUndo === 'function') {
         const undoBtn = document.createElement('button');
         undoBtn.type = 'button';
-        undoBtn.className = 'px-2.5 py-1 rounded-lg bg-terracotta hover:bg-terracottaDark text-white text-xs font-semibold transition-colors';
-        undoBtn.textContent = options.undoLabel;
-        undoBtn.addEventListener('click', () => {
-          dismissToast(key);
-          options.onUndo();
-        });
-        actionsWrap.appendChild(undoBtn);
+        undoBtn.className = 'px-2 py-0.5 rounded-md bg-terracotta text-white text-xs font-semibold hover:bg-terracottaDark transition-colors';
+        undoBtn.textContent = undoLabel;
+        undoBtn.onclick = () => {
+          onUndo();
+          toast.remove();
+        };
+        actions.appendChild(undoBtn);
       }
 
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
-      closeBtn.setAttribute('aria-label', 'Dismiss notification');
-      closeBtn.className = 'p-1 rounded-md text-parchment/70 hover:text-white hover:bg-white/10 transition-colors';
-      closeBtn.innerHTML = '&times;';
-      closeBtn.addEventListener('click', () => dismissToast(key));
-      actionsWrap.appendChild(closeBtn);
+      closeBtn.className = 'text-parchment/70 hover:text-white text-sm leading-none px-1';
+      closeBtn.textContent = '×';
+      closeBtn.setAttribute('aria-label', 'Dismiss');
+      closeBtn.onclick = () => toast.remove();
+      actions.appendChild(closeBtn);
 
-      toast.appendChild(actionsWrap);
+      toast.appendChild(actions);
       container.appendChild(toast);
 
-      const timer = setTimeout(() => dismissToast(key), duration);
-      activeToasts.set(key, { el: toast, timer });
+      setTimeout(() => {
+        toast.remove();
+      }, duration);
     }
 
     // =========================================================================
-    // 5. VIEW SWITCHING, SEARCH, STATS & DROPDOWNS
+    // 5. VIEW SWITCHING, SEARCH, DROPDOWNS & STATS
     // =========================================================================
     let searchQuery = '';
     let activeJumpBookId = null;
 
-    function switchView(viewName) {
-      state.view = viewName === 'tier' ? 'tier' : 'list';
+    function switchView(nextView) {
+      const view = ['lists', 'list', 'tier'].includes(nextView) ? nextView : 'lists';
+      state.view = view;
       saveState();
 
-      const btnList = document.getElementById('btn-view-list');
-      const btnTier = document.getElementById('btn-view-tier');
-      const viewList = document.getElementById('view-list');
-      const viewTier = document.getElementById('view-tier');
+      document.getElementById('view-lists')?.classList.toggle('hidden', view !== 'lists');
+      document.getElementById('view-list')?.classList.toggle('hidden', view !== 'list');
+      document.getElementById('view-tier')?.classList.toggle('hidden', view !== 'tier');
 
-      const isTier = state.view === 'tier';
-      if (btnList) {
-        btnList.setAttribute('aria-selected', String(!isTier));
-        btnList.className = isTier
-          ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-inkMuted hover:text-ink'
-          : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-white text-ink shadow-sm';
-      }
-      if (btnTier) {
-        btnTier.setAttribute('aria-selected', String(isTier));
-        btnTier.className = isTier
+      const tabIds = {
+        lists: 'btn-view-lists',
+        list: 'btn-view-list',
+        tier: 'btn-view-tier',
+      };
+      Object.entries(tabIds).forEach(([key, id]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        const active = key === view;
+        btn.setAttribute('aria-selected', String(active));
+        btn.className = active
           ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-white text-ink shadow-sm'
           : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-inkMuted hover:text-ink';
-      }
-      if (viewList) viewList.classList.toggle('hidden', isTier);
-      if (viewTier) viewTier.classList.toggle('hidden', !isTier);
+      });
 
-      updateThoughtsToggleUI();
       renderAll();
     }
 
     function updateThoughtsToggleUI() {
       const label = document.getElementById('label-toggle-thoughts');
       if (label) {
-        label.textContent = state.showThoughts ? 'Thoughts: Visible' : 'Thoughts: Compact';
+        label.textContent = state.showThoughts ? 'Thoughts: Visible' : 'Thoughts: Hidden';
       }
     }
 
@@ -1792,13 +2282,12 @@
       renderRankedList();
     }
 
-    function handleSearch(val) {
-      searchQuery = String(val || '').trim().toLowerCase();
-      const clearBtn = document.getElementById('search-clear');
-      const notice = document.getElementById('search-notice');
-      if (clearBtn) clearBtn.classList.toggle('hidden', !searchQuery);
-      if (notice) notice.classList.toggle('hidden', !searchQuery);
-      renderAll();
+    function handleSearch(raw) {
+      searchQuery = String(raw || '').trim().toLowerCase();
+      document.getElementById('search-clear')?.classList.toggle('hidden', !searchQuery);
+      document.getElementById('search-notice')?.classList.toggle('hidden', !searchQuery);
+      renderRankedList();
+      renderTierBoard();
     }
 
     function clearSearch() {
@@ -1808,12 +2297,12 @@
     }
 
     function toggleDropdown(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
       ['sort-dropdown', 'data-dropdown'].forEach(otherId => {
-        const el = document.getElementById(otherId);
-        if (!el) return;
-        if (otherId === id) el.classList.toggle('hidden');
-        else el.classList.add('hidden');
+        if (otherId !== id) document.getElementById(otherId)?.classList.add('hidden');
       });
+      el.classList.toggle('hidden');
     }
 
     document.addEventListener('click', (e) => {
@@ -1822,6 +2311,175 @@
       }
       if (!e.target.closest('#btn-data-menu') && !e.target.closest('#data-dropdown')) {
         document.getElementById('data-dropdown')?.classList.add('hidden');
+      }
+    });
+
+    function openPasteListModal() {
+      const input = document.getElementById('paste-list-input');
+      if (input) input.value = '';
+      updatePasteListPreview();
+      document.getElementById('paste-list-modal')?.classList.remove('hidden');
+      setTimeout(() => input?.focus(), 50);
+    }
+
+    function closePasteListModal() {
+      document.getElementById('paste-list-modal')?.classList.add('hidden');
+    }
+
+    function parseBookListText(rawText) {
+      const lines = String(rawText || '')
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean);
+
+      const results = [];
+      for (const line of lines) {
+        // Strip leading numbering or bullet symbols like "1. ", "2) ", "- ", "• "
+        let cleaned = line.replace(/^\s*(?:\d+[\.\)]\s*|[-*•–—]\s+)/, '').trim();
+        if (!cleaned) continue;
+
+        // Extract optional trailing date in parentheses, e.g. "(15 June 2026)"
+        let dateFinished = '';
+        const parenMatch = cleaned.match(/\(([^()]+)\)\s*$/);
+        if (parenMatch) {
+          const maybeDate = parenMatch[1].trim();
+          if (parseDateToTimestamp(maybeDate) !== null || /\b20\d{2}\b/.test(maybeDate)) {
+            dateFinished = maybeDate;
+            cleaned = cleaned.slice(0, parenMatch.index).trim();
+          }
+        }
+
+        // Split into title and author using common separators
+        let title = cleaned;
+        let author = '';
+
+        const dashSplit = cleaned.split(/\s+(?:—|–|-)\s+/);
+        if (dashSplit.length >= 2) {
+          title = dashSplit[0].trim();
+          author = dashSplit.slice(1).join(' - ').trim();
+        } else {
+          const byMatch = cleaned.match(/^(.+?)\s+\bby\b\s+(.+)$/i);
+          if (byMatch) {
+            title = byMatch[1].trim();
+            author = byMatch[2].trim();
+          }
+        }
+
+        if (!title) continue;
+        results.push({ title, author, dateFinished });
+      }
+      return results;
+    }
+
+    function updatePasteListPreview() {
+      const input = document.getElementById('paste-list-input');
+      const countEl = document.getElementById('paste-list-count');
+      const previewEl = document.getElementById('paste-list-preview');
+      const btn = document.getElementById('btn-import-pasted');
+
+      const parsed = parseBookListText(input ? input.value : '');
+      if (countEl) {
+        countEl.textContent = `${parsed.length} ${parsed.length === 1 ? 'book' : 'books'} detected`;
+      }
+      if (btn) {
+        btn.disabled = parsed.length === 0;
+        btn.textContent = parsed.length > 0 ? `Add ${parsed.length} ${parsed.length === 1 ? 'Book' : 'Books'}` : 'Add Books';
+      }
+      if (!previewEl) return;
+
+      if (parsed.length === 0) {
+        previewEl.classList.add('hidden');
+        previewEl.innerHTML = '';
+        return;
+      }
+
+      previewEl.classList.remove('hidden');
+      previewEl.innerHTML = parsed.map((item, idx) => `
+        <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0 truncate">
+            <span class="font-semibold text-inkMuted mr-1.5">${idx + 1}.</span>
+            <span class="font-semibold text-ink">${escapeHtml(item.title)}</span>
+            ${item.author ? `<span class="text-inkMuted"> — ${escapeHtml(item.author)}</span>` : ''}
+          </div>
+          ${item.dateFinished ? `<span class="text-[11px] text-inkFaint shrink-0">${escapeHtml(item.dateFinished)}</span>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function importPastedBookList() {
+      const input = document.getElementById('paste-list-input');
+      const autoCover = document.getElementById('paste-list-auto-cover')?.checked !== false;
+      const parsed = parseBookListText(input ? input.value : '');
+      if (!parsed.length) return;
+
+      // Ensure an active list exists before adding books
+      if (!Array.isArray(state.lists) || state.lists.length === 0) {
+        const newId = `list_${Date.now()}`;
+        const newList = {
+          id: newId,
+          name: 'My Reading List',
+          books: [],
+          tiers: { S: [], A: [], B: [], C: [], D: [], unranked: [] },
+        };
+        state.lists = [newList];
+        state.activeListId = newId;
+        state.books = newList.books;
+        state.tiers = newList.tiers;
+      }
+
+      const prevSnapshot = JSON.parse(JSON.stringify(state));
+      const newIds = [];
+
+      parsed.forEach((item, idx) => {
+        const book = normalizeBookThoughts({
+          id: `bk_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          title: item.title,
+          author: item.author || '',
+          dateFinished: item.dateFinished || '',
+          thoughts: '',
+          rating: null,
+          color: SPINE_PALETTE[(state.books.length + idx) % SPINE_PALETTE.length].hex,
+        }, state.books.length + idx);
+
+        state.books.push(book);
+        state.tiers.unranked = state.tiers.unranked || [];
+        state.tiers.unranked.push(book.id);
+        newIds.push(book.id);
+      });
+
+      saveState();
+      closePasteListModal();
+      switchView('list');
+
+      showToast(`Added ${parsed.length} ${parsed.length === 1 ? 'book' : 'books'} from pasted list.`, {
+        undoLabel: 'Undo',
+        onUndo: () => {
+          state = prevSnapshot;
+          saveState();
+          renderAll();
+        },
+        duration: 6000,
+      });
+
+      if (autoCover) {
+        newIds.forEach((id, i) => {
+          setTimeout(() => autoFetchCoverForNewBook(id), i * 180);
+        });
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeBookModal();
+        closeRankModal();
+        closeResetModal();
+        closeClearAllModal();
+        closeSyncModal();
+        closeCoverModal();
+        closeCloudAuthModal();
+        closeNewListModal();
+        closeManageListsModal();
+        closePasteListModal();
       }
     });
 
@@ -2347,8 +3005,6 @@
     // =========================================================================
     // 8. RANKED LIST RENDERING, INLINE THOUGHTS & RANK INPUT
     // =========================================================================
-    const savedIndicators = new Map();
-
     function autoResizeTextarea(el) {
       if (!el) return;
       el.style.height = 'auto';
@@ -2511,6 +3167,28 @@
                       ${escapeHtml(book.author)}
                       ${book.dateFinished ? `<span class="text-inkFaint"> · Finished ${escapeHtml(book.dateFinished)}</span>` : ''}
                     </p>
+                    <div class="flex flex-wrap items-center gap-2 mt-1.5" onmousedown="event.stopPropagation()">
+                      <div
+                        class="inline-flex items-center gap-0.5 cursor-pointer py-0.5"
+                        title="Hover and click to rate in 0.5-star increments"
+                        onmousemove="handleCardStarHover(event, this)"
+                        onmouseleave="resetCardStarHover('${escapeHtml(book.id)}', this)"
+                        onclick="setBookStarRating(event, '${escapeHtml(book.id)}', this)"
+                      >${renderStarSvgs(book.rating, 16)}</div>
+                      <input
+                        type="number"
+                        min="0"
+                        max="5"
+                        step="0.01"
+                        value="${escapeHtml(formatRatingValue(book.rating))}"
+                        placeholder="0–5"
+                        aria-label="Numeric score out of 5 for ${escapeHtml(book.title)}"
+                        onblur="updateBookRating('${escapeHtml(book.id)}', this.value)"
+                        onkeydown="if (event.key === 'Enter') { event.preventDefault(); this.blur(); }"
+                        class="w-16 px-1.5 py-0.5 rounded-md bg-white border border-hairline text-[11px] font-semibold text-ink tabular-nums focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+                      />
+                      ${book.rating !== null ? `<span class="text-[11px] text-inkFaint">/ 5</span>` : ''}
+                    </div>
                   </div>
 
                   <div class="flex items-center gap-1 shrink-0" onmousedown="event.stopPropagation()">
@@ -2938,6 +3616,10 @@
         document.getElementById('form-date-picker').value = '';
         document.getElementById('form-date-text').value = book.dateFinished || '';
         document.getElementById('form-thoughts').value = book.thoughts || '';
+        modalRatingValue = (book.rating !== null && book.rating !== undefined) ? book.rating : null;
+        const ratingInput = document.getElementById('form-rating');
+        if (ratingInput) ratingInput.value = formatRatingValue(modalRatingValue);
+        renderModalStarWidget(modalRatingValue);
         document.getElementById('form-cover-url').value = book.coverUrl || '';
         document.getElementById('form-isbn').value = book.isbn || '';
         document.getElementById('form-cover-label').value = book.coverLabel || '';
@@ -2963,6 +3645,10 @@
         document.getElementById('form-date-picker').value = '';
         document.getElementById('form-date-text').value = '';
         document.getElementById('form-thoughts').value = '';
+        modalRatingValue = null;
+        const ratingInput = document.getElementById('form-rating');
+        if (ratingInput) ratingInput.value = '';
+        renderModalStarWidget(null);
         document.getElementById('form-cover-url').value = '';
         document.getElementById('form-isbn').value = '';
         document.getElementById('form-cover-label').value = '';
@@ -2994,6 +3680,10 @@
       const author = document.getElementById('form-author').value.trim();
       const dateFinished = document.getElementById('form-date-text').value.trim();
       const thoughts = document.getElementById('form-thoughts').value;
+      const rawRating = document.getElementById('form-rating')?.value;
+      const rating = (rawRating !== '' && rawRating !== undefined && Number.isFinite(Number(rawRating)))
+        ? Math.max(0, Math.min(5, Math.round(Number(rawRating) * 100) / 100))
+        : null;
       const color = document.getElementById('form-color').value || SPINE_PALETTE[0].hex;
       const coverUrl = sanitizeCoverUrl(document.getElementById('form-cover-url').value);
       const isbn = normalizeIsbn(document.getElementById('form-isbn').value);
@@ -3014,6 +3704,7 @@
         book.author = author;
         book.dateFinished = dateFinished;
         book.thoughts = thoughts;
+        book.rating = rating;
         book.color = color;
         book.coverUrl = coverUrl;
         book.isbn = isbn;
@@ -3039,6 +3730,7 @@
           author,
           dateFinished,
           thoughts,
+          rating,
           color,
           coverUrl,
           isbn,
@@ -3057,6 +3749,9 @@
         closeBookModal();
         renderAll();
         showToast(`Added "${title}" at #${targetIdx + 1}.`);
+        if (!newBook.coverUrl && !newBook.useStyledCover) {
+          autoFetchCoverForNewBook(newBook.id);
+        }
       }
     }
 
@@ -3090,7 +3785,7 @@
 
     function confirmResetToOriginal() {
       const prevSnapshot = JSON.parse(JSON.stringify(state));
-      state = buildInitialState();
+      state = buildStarter2026State();
       saveState();
       closeResetModal();
       updateThoughtsToggleUI();
@@ -3130,6 +3825,7 @@
     function renderAll() {
       renderListSwitcherUI();
       updateStats();
+      renderListsGrid();
       renderRankedList();
       renderTierBoard();
     }
