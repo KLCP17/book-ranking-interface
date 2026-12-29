@@ -1164,6 +1164,53 @@
         </button>
       </div>
 
+      <!-- Body -->
+      <div class="p-5 overflow-y-auto flex-1 grid grid-cols-1 md:grid-cols-[200px_1fr] gap-5">
+        <div class="flex flex-col items-center gap-3">
+          <div id="cover-modal-frame" class="book-cover-frame w-[150px] h-[225px] rounded-lg"></div>
+          <p id="cover-modal-current-label" class="text-[11px] font-medium text-inkMuted text-center"></p>
+          <div class="flex flex-col w-full gap-1.5">
+            <button
+              type="button"
+              onclick="useStyledCoverInLightbox()"
+              class="w-full px-3 py-1.5 rounded-lg bg-white border border-hairline text-xs font-medium text-ink hover:bg-parchmentDark transition-colors"
+            >
+              Use Styled Spine
+            </button>
+            <button
+              id="cover-modal-edit-btn"
+              type="button"
+              class="w-full px-3 py-1.5 rounded-lg bg-parchmentDark hover:bg-hairline text-xs font-semibold text-ink transition-colors"
+            >
+              Edit Book Details
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-3 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex p-0.5 rounded-lg bg-parchmentDark border border-hairline text-[11px] font-semibold">
+              <button type="button" data-region-filter="all" onclick="setCoverPickerFilter('all')" class="cover-filter-tab px-2.5 py-1 rounded-md bg-white text-ink shadow-sm transition-all">All</button>
+              <button type="button" data-region-filter="na" onclick="setCoverPickerFilter('na')" class="cover-filter-tab px-2.5 py-1 rounded-md text-inkMuted hover:text-ink transition-all">CA / NA</button>
+              <button type="button" data-region-filter="other" onclick="setCoverPickerFilter('other')" class="cover-filter-tab px-2.5 py-1 rounded-md text-inkMuted hover:text-ink transition-all">Other</button>
+            </div>
+            <button
+              id="btn-hide-scans"
+              type="button"
+              aria-pressed="true"
+              onclick="toggleHideScans()"
+              class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all bg-terracotta/12 text-terracotta border-terracotta/30"
+            >
+              Hide Scans
+            </button>
+          </div>
+          <p id="cover-modal-count" class="text-[11px] text-inkFaint"></p>
+          <div id="cover-modal-grid" class="space-y-4"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Supabase Cloud Sign-In Modal -->
   <div id="cloud-auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="cloud-auth-title" onclick="if (event.target === this) closeCloudAuthModal()">
     <div class="animate-modal bg-parchment border border-hairline rounded-2xl shadow-dragging w-full max-w-md p-6 space-y-4">
@@ -1464,21 +1511,6 @@
         lists: [],
         books: [],
         tiers: { S: [], A: [], B: [], C: [], D: [], unranked: [] },
-      };
-    }
-
-    function buildInitialState() {
-      const books = ORIGINAL_BOOKS_DATA.map((item, idx) =>
-        normalizeBookThoughts({ ...item, id: `bk_init_${idx + 1}` }, idx)
-      );
-      const tiers = { S: [], A: [], B: [], C: [], D: [], unranked: books.map(b => b.id) };
-      return {
-        view: 'lists',
-        showThoughts: true,
-        activeListId: 'list_2026',
-        lists: [{ id: 'list_2026', name: '2026 Reads', books, tiers }],
-        books,
-        tiers,
       };
     }
 
