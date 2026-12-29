@@ -262,7 +262,8 @@
       box-shadow: 0 6px 14px -3px rgba(35, 31, 26, 0.26), 0 2px 4px rgba(35, 31, 26, 0.14);
     }
     .book-cover-img {
-      position: relative;
+      position: absolute;
+      inset: 0;
       z-index: 1;
       transition: opacity 0.25s ease;
     }
@@ -804,6 +805,31 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
+            <label for="form-date-started-picker" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1.5">
+              Date Started (Optional)
+            </label>
+            <input
+              id="form-date-started-picker"
+              type="date"
+              onchange="syncDateStartedFromPicker(this.value)"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+            />
+          </div>
+          <div>
+            <label for="form-date-started-text" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1.5">
+              Started Display Text
+            </label>
+            <input
+              id="form-date-started-text"
+              type="text"
+              placeholder="e.g., 14 December 2026"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink placeholder:text-inkFaint focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
             <label for="form-date-picker" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1.5">
               Date Finished (Optional)
             </label>
@@ -816,7 +842,7 @@
           </div>
           <div>
             <label for="form-date-text" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1.5">
-              Display Date Text
+              Finished Display Text
             </label>
             <input
               id="form-date-text"
@@ -825,6 +851,22 @@
               class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink placeholder:text-inkFaint focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
             />
           </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 rounded-xl bg-white/75 border border-hairline">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-inkMuted w-full sm:w-auto">Display on card:</span>
+          <label class="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer select-none">
+            <input id="form-show-date-started" type="checkbox" class="rounded border-hairline text-terracotta focus:ring-terracotta/30" />
+            <span>Date started</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer select-none">
+            <input id="form-show-date-finished" type="checkbox" checked class="rounded border-hairline text-terracotta focus:ring-terracotta/30" />
+            <span>Date finished</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs text-ink cursor-pointer select-none">
+            <input id="form-show-days-read" type="checkbox" class="rounded border-hairline text-terracotta focus:ring-terracotta/30" />
+            <span>Read in X days</span>
+          </label>
         </div>
 
         <div>
@@ -1472,7 +1514,11 @@
         id: b.id || `bk_${Date.now()}_${index}`,
         title,
         author: String(b.author || '').trim(),
+        dateStarted: String(b.dateStarted || '').trim(),
         dateFinished: String(b.dateFinished || '').trim(),
+        showDateStarted: typeof b.showDateStarted === 'boolean' ? b.showDateStarted : false,
+        showDateFinished: typeof b.showDateFinished === 'boolean' ? b.showDateFinished : true,
+        showDaysRead: typeof b.showDaysRead === 'boolean' ? b.showDaysRead : false,
         thoughts: String(b.thoughts || ''),
         rating: parsedRating,
         color: b.color || SPINE_PALETTE[index % SPINE_PALETTE.length].hex,
@@ -2216,6 +2262,38 @@
       }
     }
 
+    function syncDateStartedFromPicker(isoDate) {
+      const textInput = document.getElementById('form-date-started-text');
+      if (textInput && isoDate) {
+        textInput.value = formatPickerDateToDisplay(isoDate);
+      }
+    }
+
+    function computeDaysRead(startStr, endStr) {
+      const tsStart = parseDateToTimestamp(startStr);
+      const tsEnd = parseDateToTimestamp(endStr);
+      if (tsStart === null || tsEnd === null) return null;
+      const diffDays = Math.round((tsEnd - tsStart) / (1000 * 60 * 60 * 24));
+      return diffDays >= 0 ? diffDays : null;
+    }
+
+    function formatBookDateMetaHtml(book) {
+      const parts = [];
+      if (book.showDateStarted && book.dateStarted) {
+        parts.push(`Started ${escapeHtml(book.dateStarted)}`);
+      }
+      if (book.showDateFinished && book.dateFinished) {
+        parts.push(`Finished ${escapeHtml(book.dateFinished)}`);
+      }
+      if (book.showDaysRead) {
+        const days = computeDaysRead(book.dateStarted, book.dateFinished);
+        if (days !== null) {
+          parts.push(`Read in ${days} ${days === 1 ? 'day' : 'days'}`);
+        }
+      }
+      return parts.length ? `<span class="text-inkFaint"> · ${parts.join(' · ')}</span>` : '';
+    }
+
     // =========================================================================
     // 4. TOAST NOTIFICATIONS
     // =========================================================================
@@ -2766,21 +2844,83 @@
       renderCoverCandidatesInModal(book);
 
       document.getElementById('cover-modal').classList.remove('hidden');
+      fetchLiveCoverCandidatesForModal(book);
     }
 
-    function renderCoverModalPreview(book) {
-      const frame = document.getElementById('cover-modal-frame');
-      const label = document.getElementById('cover-modal-current-label');
-      if (!frame) return;
-      const url = getCoverUrlForBook(book);
-      frame.innerHTML = `
-        ${buildStyledCoverHtml(book, false)}
-        ${url ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(book.title)}" class="book-cover-img w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
-      `;
-      if (label) {
-        label.textContent = book.useStyledCover
-          ? 'Styled spine cover'
-          : (book.coverLabel || (book.isbn ? `ISBN ${book.isbn}` : 'Default edition'));
+    const liveCoverCache = new Map();
+
+    async function fetchLiveCoverCandidatesForModal(book) {
+      if (!book) return;
+      const cacheKey = normalizeTitleKey(`${book.title} ${book.author}`);
+      if (liveCoverCache.has(cacheKey)) {
+        renderCoverCandidatesInModal(book, liveCoverCache.get(cacheKey));
+        return;
+      }
+
+      const extras = [];
+      const seen = new Set();
+      const pushExtra = (entry) => {
+        if (!entry || !entry.url || seen.has(entry.url)) return;
+        seen.add(entry.url);
+        extras.push(entry);
+      };
+
+      const q = encodeURIComponent(`${book.title} ${book.author}`.trim());
+
+      // Fetch multiple editions from Open Library
+      try {
+        const res = await fetch(`https://openlibrary.org/search.json?q=${q}&limit=8`);
+        if (res.ok) {
+          const data = await res.json();
+          (data.docs || []).forEach(doc => {
+            const firstIsbn = Array.isArray(doc.isbn) && doc.isbn[0] ? normalizeIsbn(doc.isbn[0]) : '';
+            if (doc.cover_i) {
+              pushExtra({
+                url: `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`,
+                isbn: firstIsbn,
+                source: 'Open Library',
+                label: doc.title ? `${doc.title}${doc.first_publish_year ? ` (${doc.first_publish_year})` : ''}` : 'Open Library Edition',
+                region: 'NA',
+                format: 'other',
+                isScan: false,
+              });
+            }
+          });
+        }
+      } catch (err) {
+        // Ignore network errors
+      }
+
+      // Fetch multiple editions from Google Books (CA/NA prioritized)
+      try {
+        const gRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${q}&country=CA&maxResults=8`);
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          (gData.items || []).forEach(item => {
+            const info = item?.volumeInfo || {};
+            const thumb = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail;
+            if (!thumb) return;
+            const httpsThumb = String(thumb).replace(/^http:\/\//i, 'https://');
+            const isbns = Array.isArray(info.industryIdentifiers) ? info.industryIdentifiers : [];
+            const isbn13 = isbns.find(x => x.type === 'ISBN_13')?.identifier || isbns[0]?.identifier || '';
+            pushExtra({
+              url: httpsThumb,
+              isbn: normalizeIsbn(isbn13),
+              source: 'Google Books',
+              label: info.publisher ? `${info.publisher}${info.publishedDate ? ` · ${info.publishedDate.slice(0, 4)}` : ''}` : (info.title || 'Google Books Edition'),
+              region: 'CA',
+              format: 'other',
+              isScan: false,
+            });
+          });
+        }
+      } catch (err) {
+        // Ignore network errors
+      }
+
+      liveCoverCache.set(cacheKey, extras);
+      if (activeCoverBookId === book.id) {
+        renderCoverCandidatesInModal(book, extras);
       }
     }
 
@@ -2833,22 +2973,26 @@
         });
       }
 
-      // Sort CA/NA first
-      const regionScore = (r) => (r === 'CA' ? 0 : r === 'NA' ? 1 : 2);
-      candidates.sort((a, b) => {
-        if (a.isScan !== b.isScan) return a.isScan ? 1 : -1;
-        return regionScore(a.region) - regionScore(b.region);
-      });
-
       return candidates;
     }
 
-    function renderCoverCandidatesInModal(book) {
+    function renderCoverCandidatesInModal(book, extraCandidates = null) {
       const grid = document.getElementById('cover-modal-grid');
       const countEl = document.getElementById('cover-modal-count');
       if (!grid) return;
 
-      const all = buildCoverCandidatesForBook(book);
+      const cacheKey = normalizeTitleKey(`${book.title} ${book.author}`);
+      const liveExtras = extraCandidates || liveCoverCache.get(cacheKey) || [];
+      const base = buildCoverCandidatesForBook(book);
+      const seenUrls = new Set(base.map(c => c.url));
+      const all = [...base];
+      liveExtras.forEach(c => {
+        if (!seenUrls.has(c.url)) {
+          seenUrls.add(c.url);
+          all.push(c);
+        }
+      });
+
       const filtered = all.filter(c => {
         if (hideScansEnabled && c.isScan && c.url !== getCoverUrlForBook(book)) return false;
         if (coverRegionFilter === 'na') return c.region === 'CA' || c.region === 'NA';
@@ -3196,8 +3340,7 @@
                       ${escapeHtml(book.title)}
                     </h2>
                     <p class="text-xs sm:text-sm text-inkMuted mt-0.5">
-                      ${escapeHtml(book.author)}
-                      ${book.dateFinished ? `<span class="text-inkFaint"> · Finished ${escapeHtml(book.dateFinished)}</span>` : ''}
+                      ${escapeHtml(book.author)}${formatBookDateMetaHtml(book)}
                     </p>
                     <div class="flex flex-wrap items-center gap-2 mt-1.5" onmousedown="event.stopPropagation()">
                       <div
@@ -3645,8 +3788,13 @@
         idInput.value = book.id;
         document.getElementById('form-title').value = book.title;
         document.getElementById('form-author').value = book.author;
+        document.getElementById('form-date-started-picker').value = '';
+        document.getElementById('form-date-started-text').value = book.dateStarted || '';
         document.getElementById('form-date-picker').value = '';
         document.getElementById('form-date-text').value = book.dateFinished || '';
+        document.getElementById('form-show-date-started').checked = Boolean(book.showDateStarted);
+        document.getElementById('form-show-date-finished').checked = book.showDateFinished !== false;
+        document.getElementById('form-show-days-read').checked = Boolean(book.showDaysRead);
         document.getElementById('form-thoughts').value = book.thoughts || '';
         modalRatingValue = (book.rating !== null && book.rating !== undefined) ? book.rating : null;
         const ratingInput = document.getElementById('form-rating');
@@ -3674,8 +3822,13 @@
         idInput.value = '';
         document.getElementById('form-title').value = '';
         document.getElementById('form-author').value = '';
+        document.getElementById('form-date-started-picker').value = '';
+        document.getElementById('form-date-started-text').value = '';
         document.getElementById('form-date-picker').value = '';
         document.getElementById('form-date-text').value = '';
+        document.getElementById('form-show-date-started').checked = false;
+        document.getElementById('form-show-date-finished').checked = true;
+        document.getElementById('form-show-days-read').checked = false;
         document.getElementById('form-thoughts').value = '';
         modalRatingValue = null;
         const ratingInput = document.getElementById('form-rating');
@@ -3710,7 +3863,11 @@
       const id = document.getElementById('form-book-id').value.trim();
       const title = document.getElementById('form-title').value.trim();
       const author = document.getElementById('form-author').value.trim();
+      const dateStarted = document.getElementById('form-date-started-text').value.trim();
       const dateFinished = document.getElementById('form-date-text').value.trim();
+      const showDateStarted = Boolean(document.getElementById('form-show-date-started')?.checked);
+      const showDateFinished = Boolean(document.getElementById('form-show-date-finished')?.checked);
+      const showDaysRead = Boolean(document.getElementById('form-show-days-read')?.checked);
       const thoughts = document.getElementById('form-thoughts').value;
       const rawRating = document.getElementById('form-rating')?.value;
       const rating = (rawRating !== '' && rawRating !== undefined && Number.isFinite(Number(rawRating)))
@@ -3734,7 +3891,11 @@
         const book = state.books[idx];
         book.title = title;
         book.author = author;
+        book.dateStarted = dateStarted;
         book.dateFinished = dateFinished;
+        book.showDateStarted = showDateStarted;
+        book.showDateFinished = showDateFinished;
+        book.showDaysRead = showDaysRead;
         book.thoughts = thoughts;
         book.rating = rating;
         book.color = color;
@@ -3760,7 +3921,11 @@
           id: `bk_${Date.now()}`,
           title,
           author,
+          dateStarted,
           dateFinished,
+          showDateStarted,
+          showDateFinished,
+          showDaysRead,
           thoughts,
           rating,
           color,
