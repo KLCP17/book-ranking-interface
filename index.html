@@ -288,33 +288,33 @@
     .cover-option-card.is-selected {
       border-color: #b55b3d;
       background-color: rgba(181, 91, 61, 0.06);
-      box-shadow: 0 0 0 2px rgba(181, 91, 61, 0.22);
-    }
-    .cover-option-card .selected-check {
-      display: none;
-    }
-    .cover-option-card.is-selected .selected-check {
-      display: flex;
-    }
-  </style>
-</head>
-<body class="min-h-screen flex flex-col selection:bg-terracotta/20 selection:text-ink">
-
-  <!-- Top Header -->
-  <header class="border-b border-hairline bg-parchment/92 backdrop-blur-md sticky top-0 z-30">
-    <div id="header-container" class="max-w-[1000px] mx-auto px-4 sm:px-6 py-4 sm:py-5 transition-all duration-300">
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <div class="flex items-center gap-2 text-xs font-semibold tracking-[0.14em] uppercase text-terracotta mb-1">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-            </svg>
-            <span>Personal Reading Ledger</span>
-          </div>
-          <h1 class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink leading-none">
+          <h1 id="page-title" class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink leading-none">
             2026 Book Ranking
           </h1>
+          <div class="flex flex-wrap items-center gap-2 mt-2">
+            <label for="list-switcher" class="sr-only">Switch reading list</label>
+            <select
+              id="list-switcher"
+              onchange="switchActiveList(this.value)"
+              class="px-2.5 py-1 rounded-lg bg-white border border-hairline text-xs font-semibold text-ink shadow-sm focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+            ></select>
+            <button
+              type="button"
+              onclick="openNewListModal()"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-parchmentDark hover:bg-hairline border border-hairline text-xs font-semibold text-ink transition-colors"
+              title="Create a new reading list (e.g., 2025)"
+            >
+              <span>+ New List</span>
+            </button>
+            <button
+              type="button"
+              onclick="openManageListsModal()"
+              class="px-2 py-1 rounded-lg text-xs font-medium text-inkMuted hover:text-ink hover:bg-parchmentDark transition-colors"
+              title="Rename or delete lists"
+            >
+              Manage
+            </button>
+          </div>
           <p class="text-sm text-inkMuted mt-1.5">
             Drag cards or type a rank # to jump directly, and jot down thoughts right on each card.
           </p>
@@ -591,6 +591,15 @@
               <span>Upgrade Scanned Covers</span>
             </button>
             <div class="my-1 border-t border-hairline"></div>
+            <button type="button" onclick="openCloudAuthModal()" class="w-full text-left px-3.5 py-2 text-sm text-ink hover:bg-parchmentDark/70 flex items-center justify-between gap-2">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-terracotta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+                </svg>
+                <span id="menu-cloud-label">Cloud Sign-In</span>
+              </span>
+              <span id="menu-cloud-dot" class="w-2 h-2 rounded-full bg-hairline"></span>
+            </button>
             <button type="button" onclick="openSyncModal()" class="w-full text-left px-3.5 py-2 text-sm text-ink hover:bg-parchmentDark/70 flex items-center gap-2">
               <svg class="w-4 h-4 text-[#4f6d5a]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
@@ -1062,61 +1071,113 @@
         </button>
       </div>
 
-      <!-- Body: Large Preview + Multi-Version Thumbnail Selector -->
-      <div class="flex-1 overflow-y-auto p-5">
-        <div class="flex flex-col sm:flex-row gap-5 items-start">
-          <!-- Left: Enlarged Current Cover Preview -->
-          <div class="w-full sm:w-[176px] shrink-0 flex flex-col items-center">
-            <div id="cover-modal-frame" class="book-cover-frame w-[156px] h-[234px] sm:w-[170px] sm:h-[255px] rounded-lg"></div>
-            <p id="cover-modal-current-label" class="mt-2.5 text-[11px] font-medium text-inkMuted text-center leading-snug"></p>
-            <button
-              type="button"
-              onclick="useStyledCoverInLightbox()"
-              class="mt-2 px-3 py-1 rounded-lg bg-white border border-hairline text-[11px] font-medium text-inkMuted hover:text-ink hover:bg-parchmentDark transition-colors"
-            >
-              Use Styled Cover
-            </button>
-          </div>
-
-          <!-- Right: Alternate Cover Versions Grid -->
-          <div class="flex-1 min-w-0 w-full flex flex-col">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div>
-                <h4 class="text-xs font-semibold uppercase tracking-wider text-inkMuted">Choose Cover Version</h4>
-                <p id="cover-modal-count" class="text-[11px] text-inkFaint mt-0.5">Searching clean digital CA/NA editions first...</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <button
-                  id="btn-hide-scans"
-                  type="button"
-                  onclick="toggleHideScans()"
-                  aria-pressed="true"
-                  class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all bg-terracotta/12 text-terracotta border-terracotta/30"
-                  title="Hide Open Library scans that may contain stickers, glare, or barcodes"
-                >
-                  Hide Scans
-                </button>
-                <div class="inline-flex p-0.5 bg-parchmentDark rounded-lg border border-hairline text-[11px] font-medium" role="tablist" aria-label="Filter cover regions">
-                  <button type="button" data-region-filter="all" onclick="setCoverPickerFilter('all')" class="cover-filter-tab px-2.5 py-1 rounded-md bg-white text-ink shadow-sm transition-all">All</button>
-                  <button type="button" data-region-filter="na" onclick="setCoverPickerFilter('na')" class="cover-filter-tab px-2.5 py-1 rounded-md text-inkMuted hover:text-ink transition-all">CA / NA</button>
-                  <button type="button" data-region-filter="other" onclick="setCoverPickerFilter('other')" class="cover-filter-tab px-2.5 py-1 rounded-md text-inkMuted hover:text-ink transition-all">Other</button>
-                </div>
-              </div>
-            </div>
-
-            <div id="cover-modal-grid" class="space-y-4 max-h-[360px] overflow-y-auto pr-1"></div>
-          </div>
+  <!-- Supabase Cloud Sign-In Modal -->
+  <div id="cloud-auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="cloud-auth-title" onclick="if (event.target === this) closeCloudAuthModal()">
+    <div class="animate-modal bg-parchment border border-hairline rounded-2xl shadow-dragging w-full max-w-md p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="cloud-auth-title" class="font-serif text-xl font-semibold text-ink">Cloud Sync (Supabase)</h2>
+          <p class="text-xs text-inkMuted mt-1 leading-relaxed">
+            Sign in with a magic email link to automatically sync all your reading lists across laptop and phone.
+          </p>
         </div>
+        <button
+          type="button"
+          onclick="closeCloudAuthModal()"
+          class="p-1.5 rounded-lg text-inkMuted hover:text-ink hover:bg-parchmentDark transition-colors shrink-0"
+          aria-label="Close cloud sync modal"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </div>
 
-      <!-- Footer -->
-      <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-hairline bg-parchmentDark/40">
-        <button id="cover-modal-edit-btn" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-hairline text-xs font-semibold text-ink hover:bg-parchmentDark transition-colors">
-          Edit Book / Custom URL
+      <!-- Signed-out view -->
+      <div id="cloud-signed-out-panel" class="space-y-3">
+        <div>
+          <label for="cloud-email-input" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1.5">Email Address</label>
+          <input
+            id="cloud-email-input"
+            type="email"
+            placeholder="you@example.com"
+            onkeydown="if (event.key === 'Enter') { event.preventDefault(); sendCloudMagicLink(); }"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink placeholder:text-inkFaint focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+          />
+        </div>
+        <button
+          id="btn-send-magic-link"
+          type="button"
+          onclick="sendCloudMagicLink()"
+          class="w-full px-4 py-2.5 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-sm font-semibold shadow-sm transition-colors"
+        >
+          Send Magic Sign-In Link
         </button>
-        <button type="button" onclick="closeCoverModal()" class="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-xs font-semibold transition-colors">
-          Done
-        </button>
+        <p id="cloud-auth-status" class="text-xs text-inkMuted min-h-[16px]"></p>
+      </div>
+
+      <!-- Signed-in view -->
+      <div id="cloud-signed-in-panel" class="hidden space-y-3">
+        <div class="p-3.5 rounded-xl bg-white/85 border border-hairline">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#4f6d5a]">Connected</div>
+          <div id="cloud-user-email" class="text-sm font-semibold text-ink mt-0.5 truncate"></div>
+          <div id="cloud-last-sync" class="text-xs text-inkFaint mt-1">All lists sync automatically when you make changes.</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="if (window.supabaseBookSync) window.supabaseBookSync.pullFromCloud(true)"
+            class="flex-1 px-3.5 py-2 rounded-xl bg-white border border-hairline text-xs font-semibold text-ink hover:bg-parchmentDark transition-colors"
+          >
+            Sync Now
+          </button>
+          <button
+            type="button"
+            onclick="if (window.supabaseBookSync) window.supabaseBookSync.signOut()"
+            class="flex-1 px-3.5 py-2 rounded-xl bg-parchmentDark hover:bg-hairline border border-hairline text-xs font-semibold text-terracotta transition-colors"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create New List Modal -->
+  <div id="new-list-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="new-list-modal-title" onclick="if (event.target === this) closeNewListModal()">
+    <div class="animate-modal bg-parchment border border-hairline rounded-2xl shadow-dragging w-full max-w-sm p-6 space-y-4">
+      <h2 id="new-list-modal-title" class="font-serif text-xl font-semibold text-ink">Create New List</h2>
+      <form onsubmit="createNewListFromModal(event)" class="space-y-4">
+        <div>
+          <label for="new-list-name-input" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1.5">List Name</label>
+          <input
+            id="new-list-name-input"
+            type="text"
+            required
+            placeholder="e.g., 2025 Book Ranking"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink placeholder:text-inkFaint focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+          />
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" onclick="closeNewListModal()" class="px-4 py-2 rounded-xl bg-white border border-hairline text-sm font-medium text-inkMuted hover:text-ink hover:bg-parchmentDark transition-colors">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracottaDark text-white text-sm font-semibold transition-colors">Create List</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Manage Lists Modal -->
+  <div id="manage-lists-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="manage-lists-modal-title" onclick="if (event.target === this) closeManageListsModal()">
+    <div class="animate-modal bg-parchment border border-hairline rounded-2xl shadow-dragging w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h2 id="manage-lists-modal-title" class="font-serif text-xl font-semibold text-ink">Manage Lists</h2>
+        <button type="button" onclick="closeManageListsModal()" class="p-1.5 rounded-lg text-inkMuted hover:text-ink hover:bg-parchmentDark transition-colors" aria-label="Close manage lists modal">×</button>
+      </div>
+      <div id="manage-lists-container" class="space-y-2 max-h-[300px] overflow-y-auto pr-1"></div>
+      <div class="flex items-center justify-between pt-2 border-t border-hairline">
+        <button type="button" onclick="closeManageListsModal(); openNewListModal();" class="text-xs font-semibold text-terracotta hover:underline">+ Create New List</button>
+        <button type="button" onclick="closeManageListsModal()" class="px-4 py-2 rounded-xl bg-white border border-hairline text-xs font-medium text-inkMuted hover:text-ink hover:bg-parchmentDark transition-colors">Done</button>
       </div>
     </div>
   </div>
@@ -1124,461 +1185,192 @@
   <!-- Floating Toast Container -->
   <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none px-4 w-full max-w-md"></div>
 
+  <!-- Supabase JS Client (v2) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     // =========================================================================
-    // 1. CONSTANTS, CURATED PALETTE & INITIAL 23 BOOKS
-    // =========================================================================
-    const STORAGE_KEY = 'book_ranking_2026_v1';
-
-    const SPINE_PALETTE = [
-      { name: 'Terracotta', hex: '#b55b3d' },
-      { name: 'Forest Green', hex: '#3d5a45' },
-      { name: 'Oxblood', hex: '#7c3238' },
-      { name: 'Slate Blue', hex: '#3d5467' },
-      { name: 'Ochre Gold', hex: '#c68b2c' },
-      { name: 'Plum Ink', hex: '#6e4555' },
-      { name: 'Sage Moss', hex: '#6b7048' },
-      { name: 'Warm Charcoal', hex: '#4a443e' },
-      { name: 'Deep Teal', hex: '#2e6167' },
-      { name: 'Rust Sienna', hex: '#8f4228' },
-    ];
-
-    const TIER_DEFS = [
-      { id: 'S', label: 'S', subtitle: 'All-time favorites', color: '#b55b3d', bg: 'rgba(181, 91, 61, 0.12)' },
-      { id: 'A', label: 'A', subtitle: 'Loved it', color: '#c68b2c', bg: 'rgba(198, 139, 44, 0.12)' },
-      { id: 'B', label: 'B', subtitle: 'Really good', color: '#3d5a45', bg: 'rgba(61, 90, 69, 0.12)' },
-      { id: 'C', label: 'C', subtitle: 'Solid read', color: '#3d5467', bg: 'rgba(61, 84, 103, 0.12)' },
-      { id: 'D', label: 'D', subtitle: 'Mixed feelings', color: '#6e4555', bg: 'rgba(110, 69, 85, 0.12)' },
-      { id: 'unranked', label: 'Unranked', subtitle: 'Drag up into a tier', color: '#8c8277', bg: 'rgba(140, 130, 119, 0.10)' },
-    ];
-
-    const ORIGINAL_BOOKS_DATA = [
-      {
-        title: "The Secret of Secrets",
-        author: "Dan Brown",
-        dateFinished: "",
-        isbn: "9780385546898",
-        editionLabel: "Doubleday · Hardcover",
-        editionRegion: "NA",
-        editionFormat: "hardcover",
-        prh: true,
-        altEditions: [
-          { isbn: "9780593313015", label: "Doubleday · Trade Paperback", region: "NA", format: "paperback", prh: true },
-          { isbn: "9780385546926", label: "Large Print Hardcover", region: "NA", format: "hardcover", prh: true },
-        ],
-      },
-      {
-        title: "Brother",
-        author: "David Chiandry",
-        dateFinished: "",
-        isbn: "9780771022906",
-        editionLabel: "McClelland & Stewart · Hardcover",
-        editionRegion: "CA",
-        editionFormat: "hardcover",
-        prh: true,
-        altEditions: [
-          { isbn: "9780771023330", label: "PRH Canada · Paperback", region: "CA", format: "paperback", prh: true },
-          { isbn: "9780771021060", label: "McClelland & Stewart · 2017 HC", region: "CA", format: "hardcover", prh: true },
-        ],
-      },
-      {
-        title: "The Witch of Portobello",
-        author: "Paulo Coelho",
-        dateFinished: "04 June 2026",
-        isbn: "9780061338816",
-        editionLabel: "HarperCollins · Paperback",
-        editionRegion: "NA",
-        editionFormat: "paperback",
-        altEditions: [
-          { isbn: "9780061338809", label: "HarperOne · Hardcover", region: "NA", format: "hardcover" },
-          { isbn: "9780061877827", label: "HarperOne · Large Print PB", region: "NA", format: "paperback" },
-        ],
-      },
-      {
-        title: "Yellowface",
-        author: "RF Kuang",
-        dateFinished: "07 June 2026",
-        isbn: "9780063250833",
-        editionLabel: "William Morrow · Hardcover",
-        editionRegion: "NA",
-        editionFormat: "hardcover",
-        altEditions: [
-          { isbn: "9780063250857", label: "William Morrow · Paperback", region: "NA", format: "paperback" },
-          { isbn: "9780063250864", label: "HarperCollins Canada · Trade PB", region: "CA", format: "paperback" },
-        ],
-      },
-      {
-        title: "Fifteen Dogs",
-        author: "Andre Alexis",
-        dateFinished: "",
-        isbn: "9781552453056",
-        editionLabel: "Coach House Books · Paperback",
-        editionRegion: "CA",
-        editionFormat: "paperback",
-        altEditions: [
-          { isbn: "9781552455166", label: "Coach House · 10th Anniv. HC", region: "CA", format: "hardcover" },
-          { isbn: "9781552455142", label: "Coach House · 10th Anniv. PB", region: "CA", format: "paperback" },
-        ],
-      },
-      {
-        title: "America Is Not The Heart",
-        author: "Elaine Castillo",
-        dateFinished: "28 June 2026",
-        isbn: "9780735222410",
-        editionLabel: "Viking · Hardcover",
-        editionRegion: "NA",
-        editionFormat: "hardcover",
-        prh: true,
-        altEditions: [
-          { isbn: "9780735222427", label: "Penguin · Paperback", region: "NA", format: "paperback", prh: true },
-        ],
-      },
-      {
-        title: "Scarborough",
-        author: "Catherine Hernandez",
-        dateFinished: "",
-        isbn: "9781551526775",
-        editionLabel: "Arsenal Pulp Press · Paperback",
-        editionRegion: "CA",
-        editionFormat: "paperback",
-        altEditions: [
-          { isbn: "9781551526782", label: "Arsenal Pulp Press · Ebook", region: "CA", format: "other" },
-        ],
-      },
-      {
-        title: "The Hallmarked Man",
-        author: "Robert Galbraith",
-        dateFinished: "17 August 2026",
-        isbn: "9780316586009",
-        editionLabel: "Little, Brown · 1st NA Hardcover",
-        editionRegion: "NA",
-        editionFormat: "hardcover",
-        altEditions: [
-          { isbn: "9780316596947", label: "Mulholland · Large Print HC", region: "NA", format: "hardcover" },
-          { isbn: "9781408723791", label: "Sphere · C-Format Paperback", region: "UK", format: "paperback" },
-          { isbn: "9781408723807", label: "Sphere · Paperback", region: "UK", format: "paperback" },
-        ],
-      },
-      {
-        title: "Crying in H Mart",
-        author: "Michelle Zauner",
-        dateFinished: "03 September 2026",
-        isbn: "9781984898951",
-        editionLabel: "Vintage · Trade Paperback",
-        editionRegion: "NA",
-        editionFormat: "paperback",
-        prh: true,
-        altEditions: [
-          { isbn: "9780525657743", label: "Knopf · Hardcover", region: "NA", format: "hardcover", prh: true },
-          { isbn: "9780593470367", label: "Vintage · Paperback", region: "NA", format: "paperback", prh: true },
-        ],
-      },
-      {
-        title: "Babel",
-        author: "R.F. Kuang",
-        dateFinished: "15 September 2026",
-        isbn: "9780063021426",
-        editionLabel: "Harper Voyager · Hardcover",
-        editionRegion: "NA",
-        editionFormat: "hardcover",
-        altEditions: [
-          { isbn: "9780063021433", label: "Harper Voyager · Paperback", region: "NA", format: "paperback" },
-        ],
-      },
-      {
-        title: "Hollywood, Ending",
-        author: "John Green",
-        dateFinished: "25 September 2026",
-        isbn: "9780525426073",
-        editionLabel: "Dutton Books · Hardcover",
-        editionRegion: "NA",
-        editionFormat: "hardcover",
-        prh: true,
-        altEditions: [
-          { isbn: "9780525556657", label: "Dutton · Signed Hardcover", region: "NA", format: "hardcover", prh: true },
-        ],
-      },
-      {
-        title: "This Is How You Lose The Time War",
-        author: "Amal El-Mohtar and Max Gladstone",
-        dateFinished: "27 September 2026",
-        isbn: "9781534430990",
-        editionLabel: "Saga Press · Paperback",
-        editionRegion: "NA",
-        editionFormat: "paperback",
-        altEditions: [
-          { isbn: "9781668204160", label: "Saga Press · Deluxe Hardcover", region: "NA", format: "hardcover" },
-        ],
-      },
-      {
-        title: "Martyr!",
-        author: "Kaveh Akbar",
-        dateFinished: "06 October 2026",
-        isbn: "9780593685778",
-        editionLabel: "Vintage · Trade Paperback",
-        editionRegion: "NA",
-        editionFormat: "paperback",
-        prh: true,
-        altEditions: [
-          { isbn: "9780593537619", label: "Knopf · Hardcover", region: "NA", format: "hardcover", prh: true },
-          { isbn: "9780593802359", label: "Vintage · Paperback", region: "NA", format: "paperback", prh: true },
-        ],
-      },
-      {
-        title: "Bellevue Square",
-        author: "Michael Redhill",
-        dateFinished: "11 October 2026",
-        isbn: "9780385684835",
-        editionLabel: "Doubleday Canada · Hardcover",
-        editionRegion: "CA",
-        editionFormat: "hardcover",
-        prh: true,
-        altEditions: [
-          { isbn: "9780385684859", label: "Doubleday Canada · Paperback", region: "CA", format: "paperback", prh: true },
-        ],
-      },
-      {
-        title: "In The Beauty Of Their Dreams",
-        author: "Brenda Zosky Proulx",
-        dateFinished: "11 November 2026",
-        isbn: "9781525578946",
-        editionLabel: "FriesenPress · Hardcover",
-        editionRegion: "CA",
-        editionFormat: "hardcover",
-        altEditions: [
-          { isbn: "9781525578953", label: "FriesenPress · Paperback", region: "CA", format: "paperback" },
-        ],
-      },
-      {
-        title: "The Anthropocene Reviewed",
-        author: "John Green",
-        dateFinished: "16 November 2026",
-        isbn: "9780525555216",
-        editionLabel: "Dutton · Hardcover",
-        editionRegion: "NA",
-        editionFormat: "hardcover",
-        prh: true,
-        altEditions: [
-          { isbn: "9780525556534", label: "Dutton · Signed Hardcover", region: "NA", format: "hardcover", prh: true },
-          { isbn: "9780525555247", label: "Dutton · Paperback", region: "NA", format: "paperback", prh: true },
-          { isbn: "9780593412428", label: "Dutton · Large Print", region: "NA", format: "hardcover", prh: true },
-        ],
-      },
-      {
-        title: "Pastoral",
-        author: "Andre Alexis",
-        dateFinished: "20 November 2026",
-        isbn: "9781552452868",
-        editionLabel: "Coach House Books · Paperback",
-        editionRegion: "CA",
-        editionFormat: "paperback",
-        altEditions: [],
-      },
-      {
-        title: "The Invention of Hugo Cabret",
-        author: "Brian Selznick",
-        dateFinished: "22 November 2026",
-        isbn: "9780439813785",
-        editionLabel: "Scholastic Press · Hardcover",
-        editionRegion: "NA",
-        editionFormat: "hardcover",
-        altEditions: [
-          { isbn: "9781407103488", label: "Scholastic · Paperback", region: "UK", format: "paperback" },
-        ],
-      },
-      {
-        title: "Dungeon Crawler Carl",
-        author: "Matt Dinniman",
-        dateFinished: "30 November 2026",
-        isbn: "9780593820247",
-        editionLabel: "Ace · Hardcover",
-        editionRegion: "NA",
-        editionFormat: "hardcover",
-        prh: true,
-        altEditions: [
-          { isbn: "9780593820254", label: "Ace · Trade Paperback", region: "NA", format: "paperback", prh: true },
-        ],
-      },
-      {
-        title: "Nineteen Eighty-Four",
-        author: "George Orwell",
-        dateFinished: "07 December 2026",
-        isbn: "9780451524935",
-        editionLabel: "Signet Classics · Paperback",
-        editionRegion: "NA",
-        editionFormat: "paperback",
-        prh: true,
-        altEditions: [
-          { isbn: "9780679417392", label: "Everyman's Library · Hardcover", region: "NA", format: "hardcover", prh: true },
-          { isbn: "9780141036144", label: "Penguin Modern Classics · PB", region: "UK", format: "paperback", prh: true },
-          { isbn: "9780241453513", label: "Penguin UK · Hardcover", region: "UK", format: "hardcover", prh: true },
-        ],
-      },
-      {
-        title: "The Blood of Olympus",
-        author: "Rick Riordan",
-        dateFinished: "15 December 2026",
-        isbn: "9781423146735",
-        editionLabel: "Disney-Hyperion · Hardcover",
-        editionRegion: "NA",
-        editionFormat: "hardcover",
-        altEditions: [
-          { isbn: "9781423146780", label: "Disney-Hyperion · Paperback", region: "NA", format: "paperback" },
-          { isbn: "9781368051705", label: "Disney-Hyperion · 2019 Cover PB", region: "NA", format: "paperback" },
-        ],
-      },
-      {
-        title: "Piranesi",
-        author: "Susanna Clarke",
-        dateFinished: "19 December 2026",
-        isbn: "9781635577808",
-        editionLabel: "Bloomsbury · Paperback",
-        editionRegion: "NA",
-        editionFormat: "paperback",
-        altEditions: [
-          { isbn: "9781635575637", label: "Bloomsbury · Hardcover", region: "NA", format: "hardcover" },
-          { isbn: "9781526622426", label: "Bloomsbury UK · Hardback", region: "UK", format: "hardcover" },
-        ],
-      },
-      {
-        title: "Childhood",
-        author: "Andre Alexis",
-        dateFinished: "24 December 2026",
-        isbn: "9780771006654",
-        editionLabel: "McClelland & Stewart · Paperback",
-        editionRegion: "CA",
-        editionFormat: "paperback",
-        prh: true,
-        altEditions: [
-          { isbn: "9780771045165", label: "Kanata Classics · 2026 PB", region: "CA", format: "paperback", prh: true },
-        ],
-      },
-    ];
-
-    // Map normalized title -> original metadata so existing localStorage entries default to CA/NA covers
-    const ORIGINAL_BOOK_META_BY_TITLE = new Map(
-      ORIGINAL_BOOKS_DATA.map(b => [normalizeTitleKey(b.title), b])
-    );
-
-    // Verified Penguin Random House ISBN-13s for flat official publisher cover artwork
-    const VERIFIED_PRH_ISBNS = new Set();
-    ORIGINAL_BOOKS_DATA.forEach(b => {
-      if (b.prh && b.isbn) VERIFIED_PRH_ISBNS.add(String(b.isbn).toUpperCase());
-      (b.altEditions || []).forEach(ed => {
-        if (ed.prh && ed.isbn) VERIFIED_PRH_ISBNS.add(String(ed.isbn).toUpperCase());
-      });
-    });
-
-    // Author spelling aliases for API searches (keeps the user's displayed text untouched)
-    const AUTHOR_SEARCH_ALIASES = {
-      davidchiandry: 'David Chariandy',
-    };
-
-    // Legacy non-NA default ISBNs mapped to preferred CA/NA editions (skipped if manually chosen)
-    const LEGACY_ISBN_UPGRADES = {
-      '9780141036144': '9780451524935',
-    };
-
-    function normalizeTitleKey(title) {
-      return String(title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    }
-
-    function buildInitialState() {
-      const books = ORIGINAL_BOOKS_DATA.map((b, i) => ({
-        id: `bk_${i + 1}`,
-        title: b.title,
-        author: b.author,
-        dateFinished: b.dateFinished,
-        thoughts: "",
-        color: SPINE_PALETTE[i % SPINE_PALETTE.length].hex,
-        isbn: b.isbn || "",
-        coverUrl: "",
-        autoCoverUrl: "",
-        coverLabel: b.editionLabel || "",
-        coverRegion: b.editionRegion || "",
-        coverFormat: b.editionFormat || "",
-        coverSelectedManually: false,
-        useStyledCover: false,
-      }));
-      return {
-        books,
-        view: 'list',
-        showThoughts: true,
-        tiers: {
-          S: [],
-          A: [],
-          B: [],
-          C: [],
-          D: [],
-          unranked: books.map(b => b.id),
-        },
-      };
-    }
-
-    // =========================================================================
-    // 2. APPLICATION STATE & PERSISTENCE
+    // 2. APPLICATION STATE, MULTI-LIST SUPPORT & PERSISTENCE
     // =========================================================================
     const BACKUP_WINDOW_PREFIX = 'BOOK_RANKING_2026_BACKUP:';
     let state = loadState();
 
-    function normalizeBookThoughts(base, index = 0) {
-      base = base && typeof base === 'object' ? base : {};
-      const title = String(base.title || '').trim();
-      const author = String(base.author || '').trim();
-      const dateFinished = String(base.dateFinished || '').trim();
-      const thoughts = String(base.thoughts || base.notes || '');
-      const color = base.color || SPINE_PALETTE[index % SPINE_PALETTE.length].hex;
-      const meta = ORIGINAL_BOOK_META_BY_TITLE.get(normalizeTitleKey(title)) || null;
-      const useStyledCover = Boolean(base.useStyledCover);
-      let coverUrl = sanitizeCoverUrl(base.coverUrl || '');
-      let autoCoverUrl = sanitizeCoverUrl(base.autoCoverUrl || '');
-      // Treat any explicitly saved coverUrl as manual so updates never wipe it out
-      const coverSelectedManually = Boolean(base.coverSelectedManually || coverUrl);
-
-      let isbn = normalizeIsbn(base.isbn || '');
-      if (!coverSelectedManually && isbn && LEGACY_ISBN_UPGRADES[isbn]) {
-        isbn = LEGACY_ISBN_UPGRADES[isbn];
-      }
-      if (!isbn && meta && meta.isbn && !useStyledCover) {
-        isbn = normalizeIsbn(meta.isbn);
+    function ensureMultiListState(target) {
+      if (!target || typeof target !== 'object') return target;
+      if (!Array.isArray(target.lists) || target.lists.length === 0) {
+        const defaultBooks = Array.isArray(target.books) ? target.books : [];
+        const defaultTiers = target.tiers && typeof target.tiers === 'object'
+          ? target.tiers
+          : { S: [], A: [], B: [], C: [], D: [], unranked: defaultBooks.map(b => b.id) };
+        target.lists = [
+          {
+            id: 'list_2026',
+            name: '2026 Book Ranking',
+            books: defaultBooks,
+            tiers: defaultTiers,
+          },
+        ];
+        target.activeListId = 'list_2026';
       }
 
-      const matchedEd = findMetaEditionByIsbn(meta, isbn);
-      let coverLabel = String(base.coverLabel || '').trim();
-      let coverRegion = String(base.coverRegion || '').trim();
-      let coverFormat = String(base.coverFormat || '').trim();
+      target.lists.forEach((lst, li) => {
+        if (!lst.id) lst.id = `list_${Date.now()}_${li}`;
+        if (!lst.name) lst.name = `Reading List ${li + 1}`;
+        lst.books = Array.isArray(lst.books)
+          ? lst.books.map((b, i) => normalizeBookThoughts(b, i))
+          : [];
+        const temp = { books: lst.books, tiers: lst.tiers };
+        syncTiersWithBooks(temp);
+        lst.tiers = temp.tiers;
+      });
 
-      // Only upgrade cached non-manual Open Library scans automatically on load
-      if (!coverSelectedManually && !useStyledCover) {
-        if (isOpenLibraryUrl(autoCoverUrl)) autoCoverUrl = '';
-        if (matchedEd) {
-          if (!coverLabel) coverLabel = matchedEd.label || '';
-          if (!coverRegion) coverRegion = matchedEd.region || '';
-          if (!coverFormat) coverFormat = matchedEd.format || '';
-        } else if (meta && !coverLabel) {
-          coverLabel = meta.editionLabel || '';
-          coverRegion = coverRegion || meta.editionRegion || '';
-          coverFormat = coverFormat || meta.editionFormat || '';
-        }
+      let active = target.lists.find(l => l.id === target.activeListId);
+      if (!active) {
+        active = target.lists[0];
+        target.activeListId = active.id;
       }
 
-      return {
-        ...base,
-        id: base.id || `bk_${Date.now()}_${index}`,
-        title,
-        author,
-        dateFinished,
-        thoughts,
-        color,
-        isbn,
-        coverUrl,
-        autoCoverUrl,
-        coverLabel,
-        coverRegion,
-        coverFormat,
-        coverSelectedManually,
-        useStyledCover,
+      target.books = active.books;
+      target.tiers = active.tiers;
+      return target;
+    }
+
+    function syncActiveListSnapshot() {
+      if (!state || !Array.isArray(state.lists)) return;
+      const active = state.lists.find(l => l.id === state.activeListId);
+      if (active) {
+        active.books = state.books;
+        active.tiers = state.tiers;
+      }
+    }
+
+    function getActiveListName() {
+      const active = (state.lists || []).find(l => l.id === state.activeListId);
+      return active ? active.name : '2026 Book Ranking';
+    }
+
+    function renderListSwitcherUI() {
+      const titleEl = document.getElementById('page-title');
+      const activeName = getActiveListName();
+      if (titleEl) titleEl.textContent = activeName;
+      document.title = `${activeName} — Literary Reading Log`;
+
+      const select = document.getElementById('list-switcher');
+      if (select && Array.isArray(state.lists)) {
+        select.innerHTML = state.lists.map(l => {
+          const sel = l.id === state.activeListId ? 'selected' : '';
+          return `<option value="${escapeHtml(l.id)}" ${sel}>${escapeHtml(l.name)} (${l.books.length})</option>`;
+        }).join('');
+      }
+    }
+
+    function switchActiveList(listId) {
+      if (!Array.isArray(state.lists)) return;
+      syncActiveListSnapshot();
+      const next = state.lists.find(l => l.id === listId);
+      if (!next) return;
+      state.activeListId = next.id;
+      state.books = next.books;
+      state.tiers = next.tiers;
+      saveState();
+      renderAll();
+    }
+
+    function openNewListModal() {
+      const input = document.getElementById('new-list-name-input');
+      if (input) input.value = '';
+      document.getElementById('new-list-modal')?.classList.remove('hidden');
+      setTimeout(() => input?.focus(), 50);
+    }
+
+    function closeNewListModal() {
+      document.getElementById('new-list-modal')?.classList.add('hidden');
+    }
+
+    function createNewListFromModal(event) {
+      event.preventDefault();
+      const input = document.getElementById('new-list-name-input');
+      const name = (input ? input.value : '').trim();
+      if (!name) return;
+
+      syncActiveListSnapshot();
+      const newId = `list_${Date.now()}`;
+      const newList = {
+        id: newId,
+        name,
+        books: [],
+        tiers: { S: [], A: [], B: [], C: [], D: [], unranked: [] },
       };
+      state.lists.push(newList);
+      state.activeListId = newId;
+      state.books = newList.books;
+      state.tiers = newList.tiers;
+      saveState();
+      closeNewListModal();
+      renderAll();
+      showToast(`Created "${name}".`);
+    }
+
+    function openManageListsModal() {
+      renderManageListsModal();
+      document.getElementById('manage-lists-modal')?.classList.remove('hidden');
+    }
+
+    function closeManageListsModal() {
+      document.getElementById('manage-lists-modal')?.classList.add('hidden');
+    }
+
+    function renderManageListsModal() {
+      const wrap = document.getElementById('manage-lists-container');
+      if (!wrap) return;
+      wrap.innerHTML = (state.lists || []).map(l => {
+        const isCurrent = l.id === state.activeListId;
+        const disableDelete = state.lists.length <= 1;
+        return `
+          <div class="flex items-center gap-2 p-2.5 rounded-xl bg-white border ${isCurrent ? 'border-terracotta/60' : 'border-hairline'}">
+            <input
+              type="text"
+              value="${escapeHtml(l.name)}"
+              onchange="renameList('${escapeHtml(l.id)}', this.value)"
+              class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-parchment/50 border border-hairline text-xs font-semibold text-ink focus:outline-none focus:border-terracotta"
+            />
+            <span class="text-[11px] text-inkFaint shrink-0">${l.books.length} books</span>
+            <button
+              type="button"
+              onclick="deleteList('${escapeHtml(l.id)}')"
+              ${disableDelete ? 'disabled' : ''}
+              class="px-2 py-1 rounded-lg text-[11px] font-medium text-terracotta hover:bg-terracotta/10 disabled:opacity-30 disabled:pointer-events-none"
+            >Delete</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renameList(listId, newName) {
+      const trimmed = String(newName || '').trim();
+      const target = (state.lists || []).find(l => l.id === listId);
+      if (!target || !trimmed) return;
+      target.name = trimmed;
+      saveState();
+      renderListSwitcherUI();
+      showToast(`Renamed list to "${trimmed}".`);
+    }
+
+    function deleteList(listId) {
+      if (!Array.isArray(state.lists) || state.lists.length <= 1) return;
+      const idx = state.lists.findIndex(l => l.id === listId);
+      if (idx === -1) return;
+      const removed = state.lists[idx];
+      state.lists.splice(idx, 1);
+      if (state.activeListId === listId) {
+        const next = state.lists[0];
+        state.activeListId = next.id;
+        state.books = next.books;
+        state.tiers = next.tiers;
+      }
+      saveState();
+      renderManageListsModal();
+      renderAll();
+      showToast(`Deleted list "${removed.name}".`);
     }
 
     function loadState() {
@@ -1595,21 +1387,22 @@
       }
 
       try {
-        if (!raw) return buildInitialState();
+        if (!raw) return ensureMultiListState(buildInitialState());
         const parsed = JSON.parse(raw);
-        if (!parsed || !Array.isArray(parsed.books)) return buildInitialState();
+        if (!parsed || (!Array.isArray(parsed.books) && !Array.isArray(parsed.lists))) {
+          return ensureMultiListState(buildInitialState());
+        }
 
-        parsed.books = parsed.books.map((b, i) => normalizeBookThoughts(b, i));
         parsed.view = parsed.view === 'tier' ? 'tier' : 'list';
         if (typeof parsed.showThoughts !== 'boolean') parsed.showThoughts = true;
-        syncTiersWithBooks(parsed);
-        return parsed;
+        return ensureMultiListState(parsed);
       } catch (err) {
-        return buildInitialState();
+        return ensureMultiListState(buildInitialState());
       }
     }
 
     function saveState() {
+      syncActiveListSnapshot();
       const serialized = JSON.stringify(state);
       try {
         localStorage.setItem(STORAGE_KEY, serialized);
@@ -3325,6 +3118,9 @@
         closeClearAllModal();
         closeSyncModal();
         closeCoverModal();
+        closeCloudAuthModal();
+        closeNewListModal();
+        closeManageListsModal();
       }
     });
 
@@ -3332,6 +3128,7 @@
     // 11. INITIAL RENDER
     // =========================================================================
     function renderAll() {
+      renderListSwitcherUI();
       updateStats();
       renderRankedList();
       renderTierBoard();
@@ -3339,108 +3136,161 @@
 
     updateThoughtsToggleUI();
     switchView(state.view);
-  </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-  (() => {
-    const SUPABASE_URL = 'https://vlgiuwhrlavyvvvtlfoy.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_ukHJ-E4aTidcq4N2xwPnEw_qcJ6hkAv';
 
-    if (!window.supabase || SUPABASE_URL.includes('YOUR-PROJECT-REF')) return;
+    // =========================================================================
+    // 12. SUPABASE CLOUD SYNC & CLEAN UI SIGN-IN
+    // =========================================================================
+    function openCloudAuthModal() {
+      document.getElementById('data-dropdown')?.classList.add('hidden');
+      const status = document.getElementById('cloud-auth-status');
+      if (status) status.textContent = '';
+      document.getElementById('cloud-auth-modal')?.classList.remove('hidden');
+    }
 
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    let currentUser = null;
-    let saveTimer = null;
+    function closeCloudAuthModal() {
+      document.getElementById('cloud-auth-modal')?.classList.add('hidden');
+    }
 
-    async function pullFromCloud() {
-      if (!currentUser) return;
-      const { data, error } = await sb
-        .from('book_rankings')
-        .select('payload')
-        .eq('user_id', currentUser.id)
-        .maybeSingle();
-
-      if (error) {
-        if (typeof showToast === 'function') showToast('Cloud load failed: ' + error.message);
+    async function sendCloudMagicLink() {
+      const email = (document.getElementById('cloud-email-input')?.value || '').trim();
+      const status = document.getElementById('cloud-auth-status');
+      const btn = document.getElementById('btn-send-magic-link');
+      if (!email) {
+        if (status) status.textContent = 'Please enter your email address.';
         return;
       }
-
-      if (data && data.payload && Array.isArray(data.payload.books)) {
-        const parsed = data.payload;
-        parsed.books = parsed.books.map((b, i) =>
-          typeof normalizeBookThoughts === 'function' ? normalizeBookThoughts(b, i) : b
-        );
-        parsed.view = parsed.view === 'tier' ? 'tier' : 'list';
-        if (typeof parsed.showThoughts !== 'boolean') parsed.showThoughts = true;
-        if (typeof syncTiersWithBooks === 'function') syncTiersWithBooks(parsed);
-        state = parsed;
-        saveState();
-        if (typeof updateThoughtsToggleUI === 'function') updateThoughtsToggleUI();
-        if (typeof renderAll === 'function') renderAll();
-        if (typeof showToast === 'function') showToast('Synced latest list from Supabase.');
-      } else {
-        // First-time cloud user: push current local list up
-        await pushToCloudNow();
+      if (!window.supabaseBookSync) {
+        if (status) status.textContent = 'Cloud sync client is still loading. Try again in a moment.';
+        return;
+      }
+      if (btn) btn.disabled = true;
+      if (status) status.textContent = 'Sending magic sign-in link...';
+      const errMsg = await window.supabaseBookSync.signInWithEmail(email);
+      if (btn) btn.disabled = false;
+      if (status) {
+        status.textContent = errMsg
+          ? errMsg
+          : 'Magic link sent! Check your email and tap the link to sign in.';
       }
     }
 
-    async function pushToCloudNow() {
-      if (!currentUser || typeof state === 'undefined') return;
-      const { error } = await sb
-        .from('book_rankings')
-        .upsert(
-          {
-            user_id: currentUser.id,
-            payload: state,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'user_id' }
-        );
+    (() => {
+      const SUPABASE_URL = 'https://vlgiuwhrlavyvvvtlfoy.supabase.co';
+      const SUPABASE_ANON_KEY = 'sb_publishable_ukHJ-E4aTidcq4N2xwPnEw_qcJ6hkAv';
 
-      if (error && typeof showToast === 'function') {
-        showToast('Cloud save failed: ' + error.message);
+      if (!window.supabase) return;
+      const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      let currentUser = null;
+      let saveTimer = null;
+
+      function updateCloudUI() {
+        const label = document.getElementById('menu-cloud-label');
+        const dot = document.getElementById('menu-cloud-dot');
+        const signedOutPanel = document.getElementById('cloud-signed-out-panel');
+        const signedInPanel = document.getElementById('cloud-signed-in-panel');
+        const emailEl = document.getElementById('cloud-user-email');
+
+        const isSignedIn = Boolean(currentUser);
+        if (label) label.textContent = isSignedIn ? 'Cloud Sync (On)' : 'Cloud Sign-In';
+        if (dot) {
+          dot.className = isSignedIn
+            ? 'w-2 h-2 rounded-full bg-[#4f6d5a]'
+            : 'w-2 h-2 rounded-full bg-hairline';
+        }
+        if (signedOutPanel) signedOutPanel.classList.toggle('hidden', isSignedIn);
+        if (signedInPanel) signedInPanel.classList.toggle('hidden', !isSignedIn);
+        if (emailEl && isSignedIn) emailEl.textContent = currentUser.email || 'Signed in';
       }
-    }
 
-    // Wrap saveState() so every drag, rank edit, thought, or cover pick debounces to Supabase
-    if (typeof saveState === 'function') {
+      async function pullFromCloud(notify = false) {
+        if (!currentUser) return;
+        const { data, error } = await sb
+          .from('book_rankings')
+          .select('payload')
+          .eq('user_id', currentUser.id)
+          .maybeSingle();
+
+        if (error) {
+          showToast('Cloud load failed: ' + error.message);
+          return;
+        }
+
+        if (data && data.payload && (Array.isArray(data.payload.books) || Array.isArray(data.payload.lists))) {
+          const parsed = data.payload;
+          parsed.view = parsed.view === 'tier' ? 'tier' : 'list';
+          if (typeof parsed.showThoughts !== 'boolean') parsed.showThoughts = true;
+          state = ensureMultiListState(parsed);
+          originalSaveState();
+          updateThoughtsToggleUI();
+          renderAll();
+          const lastSync = document.getElementById('cloud-last-sync');
+          if (lastSync) lastSync.textContent = `Last synced at ${new Date().toLocaleTimeString()}`;
+          if (notify) showToast('Synced latest lists from Supabase.');
+        } else {
+          await pushToCloudNow();
+        }
+      }
+
+      async function pushToCloudNow() {
+        if (!currentUser) return;
+        syncActiveListSnapshot();
+        const { error } = await sb
+          .from('book_rankings')
+          .upsert(
+            {
+              user_id: currentUser.id,
+              payload: state,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'user_id' }
+          );
+
+        if (error) {
+          showToast('Cloud save failed: ' + error.message);
+        } else {
+          const lastSync = document.getElementById('cloud-last-sync');
+          if (lastSync) lastSync.textContent = `Saved to cloud at ${new Date().toLocaleTimeString()}`;
+        }
+      }
+
       const originalSaveState = saveState;
-      window.saveState = function wrappedSaveState() {
+      saveState = function wrappedSaveState() {
         originalSaveState();
         if (!currentUser) return;
         clearTimeout(saveTimer);
         saveTimer = setTimeout(pushToCloudNow, 700);
       };
-    }
 
-    // Expose a simple helper you can call from a button or browser console
-    window.supabaseBookSync = {
-      async signInWithEmail(email) {
-        const { error } = await sb.auth.signInWithOtp({
-          email,
-          options: { emailRedirectTo: window.location.href },
-        });
-        if (error) return alert(error.message);
-        alert('Magic sign-in link sent! Check your email on this device.');
-      },
-      async signOut() {
-        await sb.auth.signOut();
-        currentUser = null;
-      },
-      pullFromCloud,
-      pushToCloudNow,
-    };
+      window.supabaseBookSync = {
+        async signInWithEmail(email) {
+          const { error } = await sb.auth.signInWithOtp({
+            email,
+            options: { emailRedirectTo: window.location.href },
+          });
+          return error ? error.message : null;
+        },
+        async signOut() {
+          await sb.auth.signOut();
+          currentUser = null;
+          updateCloudUI();
+          showToast('Signed out of Cloud Sync.');
+        },
+        pullFromCloud,
+        pushToCloudNow,
+      };
 
-    sb.auth.getSession().then(({ data }) => {
-      currentUser = data?.session?.user || null;
-      if (currentUser) pullFromCloud();
-    });
+      sb.auth.getSession().then(({ data }) => {
+        currentUser = data?.session?.user || null;
+        updateCloudUI();
+        if (currentUser) pullFromCloud(false);
+      });
 
-    sb.auth.onAuthStateChange((_event, session) => {
-      currentUser = session?.user || null;
-      if (currentUser) pullFromCloud();
-    });
-  })();
-</script>
+      sb.auth.onAuthStateChange((_event, session) => {
+        currentUser = session?.user || null;
+        updateCloudUI();
+        if (currentUser) pullFromCloud(false);
+      });
+    })();
+  </script>
 </body>
 </html>
