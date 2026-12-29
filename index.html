@@ -1835,8 +1835,12 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
             </div>
             <div id="wrapped-highlight-slots" class="space-y-1.5"></div>
             <label for="wrapped-book-select" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted pt-1">Active Book (for thoughts &amp; photos)</label>
-            <select id="wrapped-book-select" onchange="syncWrappedBookThoughtsInput(); renderWrappedCanvas(); renderWrappedPhotosStrip();" class="w-full px-3.5 py-2 rounded-xl bg-paper border border-line text-sm"><option value="book_x6l59f5">#1 · Piranesi</option><option value="book_f66mu7q">#2 · Babel</option><option value="book_066db4s">#3 · Martyr!</option><option value="book_9d3ci1f">#4 · The Secret of Secrets</option><option value="book_vbx83rt">#5 · Yellowface</option><option value="book_arkxxro">#6 · Brother</option><option value="book_da4uy9b">#7 · Crying in H Mart</option><option value="book_uhpiqqs">#8 · The Anthropocene Reviewed</option><option value="book_jxl7esq">#9 · America Is Not the Heart</option><option value="book_5r7977y">#10 · This Is How You Lose the Time War</option><option value="book_esa6o6u">#11 · The Hallmarked Man</option><option value="book_uyaiibt">#12 · Fifteen Dogs</option><option value="book_lt95snt">#13 · The Invention of Hugo Cabret</option><option value="book_dpsnnoi">#14 · Dungeon Crawler Carl</option><option value="book_lyoy8tk">#15 · The Blood of Olympus</option><option value="book_w2uztiw">#16 · In the Beauty of Their Dreams</option><option value="book_3t02olf">#17 · Pastoral</option><option value="book_sx9dcy9">#18 · Childhood</option><option value="book_kb4smy5">#19 · Project Hail Mary</option><option value="book_5lupl8n">#20 · Tomorrow, and Tomorrow, and Tomorrow</option><option value="book_6kp31a3">#21 · Pachinko</option><option value="book_hc1rnup">#22 · The Left Hand of Darkness</option><option value="book_1wn8qj3">#23 · A Psalm for the Wild-Built</option></select>
+            <select id="wrapped-book-select" onchange="setHighlightSlotBook(0, this.value);" class="w-full px-3.5 py-2 rounded-xl bg-paper border border-line text-sm"><option value="book_x6l59f5">#1 · Piranesi</option><option value="book_f66mu7q">#2 · Babel</option><option value="book_066db4s">#3 · Martyr!</option><option value="book_9d3ci1f">#4 · The Secret of Secrets</option><option value="book_vbx83rt">#5 · Yellowface</option><option value="book_arkxxro">#6 · Brother</option><option value="book_da4uy9b">#7 · Crying in H Mart</option><option value="book_uhpiqqs">#8 · The Anthropocene Reviewed</option><option value="book_jxl7esq">#9 · America Is Not the Heart</option><option value="book_5r7977y">#10 · This Is How You Lose the Time War</option><option value="book_esa6o6u">#11 · The Hallmarked Man</option><option value="book_uyaiibt">#12 · Fifteen Dogs</option><option value="book_lt95snt">#13 · The Invention of Hugo Cabret</option><option value="book_dpsnnoi">#14 · Dungeon Crawler Carl</option><option value="book_lyoy8tk">#15 · The Blood of Olympus</option><option value="book_w2uztiw">#16 · In the Beauty of Their Dreams</option><option value="book_3t02olf">#17 · Pastoral</option><option value="book_sx9dcy9">#18 · Childhood</option><option value="book_kb4smy5">#19 · Project Hail Mary</option><option value="book_5lupl8n">#20 · Tomorrow, and Tomorrow, and Tomorrow</option><option value="book_6kp31a3">#21 · Pachinko</option><option value="book_hc1rnup">#22 · The Left Hand of Darkness</option><option value="book_1wn8qj3">#23 · A Psalm for the Wild-Built</option></select>
             <div class="space-y-1.5 pt-1">
+              <div class="flex items-center justify-between gap-3 rounded-lg bg-paper border border-line px-3 py-2">
+                <label for="wrapped-book-rank-badge" class="text-xs font-medium">Show ranking badge on this book</label>
+                <input id="wrapped-book-rank-badge" type="checkbox" onchange="updateWrappedBookRankBadge(this.checked)" class="h-4 w-4 accent-[var(--accent)]">
+              </div>
               <label for="wrapped-book-thoughts-editor" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted">Book Thoughts (saves to list)</label>
               <div class="flex flex-wrap items-center gap-1 text-xs">
                 <button type="button" onclick="formatWrappedThoughts('bold')" class="px-2 py-1 rounded bg-paper hover:bg-surfaceMuted border border-line font-bold">B</button>
@@ -2937,7 +2941,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       if (wrappedMode === 'authors') itemCount = Math.min(7, new Set(books.map(b => b.author).filter(Boolean)).size);
       if (wrappedMode === 'book') itemCount = wrappedHighlightCount;
       const secs = Math.round(getWrappedVideoDurationMs(itemCount) / 1000);
-      btn.textContent = `Export Video (${secs}s)`;
+      btn.textContent = `Export MP4 (${secs}s)`;
     }
 
     function setWrappedAspect(aspect) {
@@ -3091,12 +3095,24 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       renderWrappedCanvas();
     }
 
+    function updateWrappedBookRankBadge(enabled) {
+      const sel = document.getElementById('wrapped-book-select');
+      const bookId = sel?.value || wrappedHighlightBookIds[0];
+      const book = getActiveList().books.find(b => b.id === bookId);
+      if (!book) return;
+      book.rankBadgeEnabled = Boolean(enabled);
+      saveState();
+      renderWrappedCanvas();
+    }
+
     function syncWrappedBookThoughtsInput() {
       const editor = document.getElementById('wrapped-book-thoughts-editor');
       const sel = document.getElementById('wrapped-book-select');
       if (!editor || !sel) return;
       const book = getActiveList().books.find(b => b.id === sel.value);
       editor.innerHTML = book?.thoughts || '';
+      const badgeToggle = document.getElementById('wrapped-book-rank-badge');
+      if (badgeToggle) badgeToggle.checked = Boolean(book?.rankBadgeEnabled);
     }
 
     function formatWrappedThoughts(cmd, value = null) {
@@ -3878,6 +3894,30 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       }
     }
 
+    function drawIndividualBookRankBadge(ctx, book, x, y, width) {
+      if (!book?.rankBadgeEnabled) return;
+      const books = getActiveList().books || [];
+      const rank = books.findIndex(item => item.id === book.id) + 1;
+      if (rank < 1) return;
+      const label = `#${rank}`;
+      const fontSize = Math.max(20, Math.min(30, Math.round(width * 0.12)));
+      ctx.save();
+      ctx.font = `800 ${fontSize}px Inter, system-ui, sans-serif`;
+      const textWidth = ctx.measureText(label).width;
+      const pillW = textWidth + fontSize * 1.1;
+      const pillH = fontSize * 1.55;
+      drawRoundRect(ctx, x + 12, y + 12, pillW, pillH, pillH / 2);
+      ctx.fillStyle = paletteBadgeFill();
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x + 12 + pillW / 2, y + 12 + pillH / 2);
+      ctx.restore();
+    }
+
+    function paletteBadgeFill() { return '#9A442A'; }
+
     function drawWrappedSingleBookFrameSync(ctx, W, H, assets, progress = 1) {
       const { palette, headline, books = [], heroImgs = [], optThoughts = true } = assets;
       const easeOutCubic = t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
@@ -3940,6 +3980,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         if (img) drawImageCover(ctx, img, coverX, coverY, coverW, maxCoverH);
         else drawWrappedFallbackCover(ctx, book, coverX, coverY, coverW, maxCoverH, palette);
         ctx.restore();
+        drawIndividualBookRankBadge(ctx, book, coverX, coverY, coverW);
 
         // Title, author, rating
         let textY = coverY + maxCoverH + 54;
@@ -4010,6 +4051,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           if (heroImgs[i]) drawImageCover(ctx, heroImgs[i], cx, cy, cw, ch);
           else drawWrappedFallbackCover(ctx, book, cx, cy, cw, ch, palette);
           ctx.restore();
+          drawIndividualBookRankBadge(ctx, book, cx, cy, cw);
 
           const tx = cx + cw + 24;
           const tw = cardX + cardW - pad - tx;
@@ -4416,16 +4458,22 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           drawFrameFn = p => drawWrappedVideoFrameSync(ctx, W, H, assets, p);
         }
 
-        const preferredTypes = [
-          { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
-          { mime: 'video/mp4', ext: 'mp4' },
-          { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
-          { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
-          { mime: 'video/webm', ext: 'webm' },
+        // MP4 is the only permitted export format. Never silently fall back to WebM.
+        const mp4Types = [
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4;codecs=avc1',
+          'video/mp4',
         ];
-        const chosen = preferredTypes.find(t => MediaRecorder.isTypeSupported(t.mime)) || { mime: '', ext: 'webm' };
-        const mimeType = chosen.mime;
-        const ext = chosen.ext;
+        const mimeType = (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function')
+          ? (mp4Types.find(type => MediaRecorder.isTypeSupported(type)) || '')
+          : '';
+        if (!mimeType) {
+          const message = 'MP4 video export is not supported by this browser. Try a browser with MP4/H.264 MediaRecorder support (such as Safari). No WebM file was created.';
+          if (statusEl) statusEl.textContent = message;
+          if (btn) { btn.disabled = false; btn.textContent = 'Export Video (MP4)'; }
+          throw new Error(message);
+        }
+        const ext = 'mp4';
 
         const videoStream = canvas.captureStream(30);
         const combinedTracks = [...videoStream.getVideoTracks()];
@@ -4443,11 +4491,11 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           if (e.data && e.data.size > 0) chunks.push(e.data);
         };
         const done = new Promise(resolve => {
-          recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType || 'video/webm' }));
+          recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/mp4' }));
         });
 
         if (btn) btn.textContent = `Recording (${durationSec}s)…`;
-        if (statusEl) statusEl.textContent = `Recording smooth ${durationSec}-second ${wrappedMode} ${W} × ${H} .${ext} video…`;
+        if (statusEl) statusEl.textContent = `Recording smooth ${durationSec}-second ${wrappedMode} ${W} × ${H} MP4 video…`;
 
         // Paint frame 0 synchronously before starting recorder
         drawFrameFn(0);
@@ -4573,6 +4621,367 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           <span class="absolute inset-x-0 bottom-0 bg-black/65 text-white text-[10px] py-0.5 opacity-0 group-hover:opacity-100 transition text-center">Cover</span>
         </button>
       `;
+    }
+
+
+
+    // Restored interaction handlers and editors from the stable reference revision.
+function applyBookSuggestion(title, author, year, genre) {
+      if (title) document.getElementById('book-title-input').value = title;
+      if (author) document.getElementById('book-author-input').value = author;
+      if (year) document.getElementById('book-pubdate-input').value = year;
+      if (genre) document.getElementById('book-genre-input').value = genre;
+      document.getElementById('autocomplete-results')?.classList.add('hidden');
+      if (!year || !genre) {
+        autofillFormMetadata();
+      }
+    }
+
+    // Delegate cover clicks so thumbnails remain interactive after list/tier re-renders.
+    document.addEventListener('click', event => {
+      const btn = event.target.closest('button[data-cover-book-id]');
+      if (!btn) return;
+      event.preventDefault();
+      event.stopPropagation();
+      openCoverModal(btn.getAttribute('data-cover-book-id'));
+    });
+
+function buildCoverCandidates(book) {
+      const candidates = [];
+      if (book.coverUrl) {
+        candidates.push({ url: book.coverUrl, label: 'Current Cover', region: 'na', format: book.coverFormat || 'hardcover' });
+      }
+      if (book.isbn) {
+        candidates.push({ url: `https://covers.openlibrary.org/b/isbn/${book.isbn}-L.jpg`, label: `ISBN ${book.isbn}`, region: 'na', format: book.coverFormat || 'hardcover' });
+      }
+      (book.customCovers || []).forEach((url, i) => {
+        candidates.push({ url, label: `Custom #${i + 1}`, region: 'na', format: 'custom' });
+      });
+      const seen = new Set();
+      return candidates.filter(c => {
+        if (!c.url || seen.has(c.url)) return false;
+        seen.add(c.url);
+        return true;
+      });
+    }
+
+function closeBookModal() {
+      document.getElementById('book-modal').classList.add('hidden');
+      document.getElementById('autocomplete-results')?.classList.add('hidden');
+      document.getElementById('author-autocomplete-results')?.classList.add('hidden');
+    }
+
+function closeCoverModal() {
+      document.getElementById('cover-modal').classList.add('hidden');
+      activeCoverBookId = null;
+    }
+
+function closeMenus() {
+      document.getElementById('more-dropdown')?.classList.add('hidden');
+      document.getElementById('sort-dropdown')?.classList.add('hidden');
+    }
+
+function closeTierModal() {
+      document.getElementById('tier-modal').classList.add('hidden');
+    }
+
+function createCustomTier() {
+      const label = (document.getElementById('new-tier-label').value || '').trim();
+      const description = (document.getElementById('new-tier-desc').value || '').trim() || 'Custom tier';
+      if (!label) return showToast('Enter a tier letter or label.');
+      const lst = getActiveList();
+      const palette = ['#4A5D4E', '#6B4C7A', '#7A4E2D', '#2D5F6E', '#5A524A'];
+      lst.tiers.push({
+        id: uid('tier'),
+        label,
+        description,
+        color: palette[lst.tiers.length % palette.length],
+      });
+      saveState();
+      closeTierModal();
+      renderTierBoard();
+      showToast(`Added Tier ${label}`);
+    }
+
+function deleteBook(bookId) {
+      const lst = getActiveList();
+      lst.books = lst.books.filter(b => b.id !== bookId);
+      saveState();
+      renderAll();
+      showToast('Book removed');
+    }
+
+function deleteTier(tierId) {
+      const lst = getActiveList();
+      lst.books.forEach(b => {
+        if (b.tier === tierId) b.tier = lst.tiers[0]?.id || 'B';
+      });
+      lst.tiers = lst.tiers.filter(t => t.id !== tierId);
+      saveState();
+      renderTierBoard();
+    }
+
+function formatThoughts(bookId, cmd, value = null) {
+      const el = document.getElementById(`thoughts-${bookId}`);
+      if (!el) return;
+      el.focus();
+      document.execCommand(cmd, false, value);
+      saveThoughts(bookId, el.innerHTML);
+    }
+
+function getFilteredBooks(books) {
+      const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+      let list = books.map((b, idx) => ({ book: b, rank: idx + 1 }));
+      if (q) {
+        list = list.filter(({ book }) =>
+          [book.title, book.author, book.genre, book.pubDate, ...(book.formats || []), book.thoughts]
+            .filter(Boolean)
+            .some(val => String(val).toLowerCase().includes(q))
+        );
+      }
+      if (sortMode === 'rating-desc') list.sort((a, b) => (b.book.rating || 0) - (a.book.rating || 0));
+      if (sortMode === 'title-asc') list.sort((a, b) => a.book.title.localeCompare(b.book.title));
+      if (sortMode === 'author-asc') list.sort((a, b) => a.book.author.localeCompare(b.book.author));
+      if (sortMode === 'date-desc') list.sort((a, b) => String(b.book.dateFinished || '').localeCompare(String(a.book.dateFinished || '')));
+      return list;
+    }
+
+function handleAutocompleteInput(field, rawValue) {
+      const q = (rawValue || '').trim();
+      const boxId = field === 'author' ? 'author-autocomplete-results' : 'autocomplete-results';
+      const box = document.getElementById(boxId);
+      if (!box) return;
+      if (q.length < 2) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      clearTimeout(autocompleteTimer);
+      autocompleteTimer = setTimeout(async () => {
+        try {
+          const url = field === 'author'
+            ? `https://openlibrary.org/search/authors.json?q=${encodeURIComponent(q)}&limit=6`
+            : `https://openlibrary.org/search.json?title=${encodeURIComponent(q)}&limit=6`;
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const data = await res.json();
+          const docs = Array.isArray(data.docs) ? data.docs : [];
+          if (!docs.length) {
+            box.classList.add('hidden');
+            return;
+          }
+          if (field === 'author') {
+            const seen = new Set();
+            const authors = docs.map(d => d.name).filter(n => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+            box.innerHTML = authors
+              .map(name => `<button type="button" onmousedown="document.getElementById('book-author-input').value='${escapeHtml(name).replace(/'/g, "\\'")}'; document.getElementById('author-autocomplete-results').classList.add('hidden');" class="w-full text-left px-3 py-2 text-sm hover:bg-paper border-b border-line/50 last:border-0">${escapeHtml(name)}</button>`)
+              .join('');
+          } else {
+            box.innerHTML = docs
+              .map(d => {
+                const t = d.title || '';
+                const a = (d.author_name && d.author_name[0]) || '';
+                const y = d.first_publish_year ? String(d.first_publish_year) : '';
+                const g = (d.subject && d.subject[0]) ? String(d.subject[0]).split('/')[0].trim() : '';
+                return `<button type="button" onmousedown="applyBookSuggestion('${escapeHtml(t).replace(/'/g, "\\'")}', '${escapeHtml(a).replace(/'/g, "\\'")}', '${escapeHtml(y)}', '${escapeHtml(g).replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-2 text-sm hover:bg-paper border-b border-line/50 last:border-0"><div class="font-medium text-ink">${escapeHtml(t)}</div><div class="text-xs text-inkMuted">${escapeHtml(a)}${y ? ` · ${escapeHtml(y)}` : ''}</div></button>`;
+              })
+              .join('');
+          }
+          box.classList.remove('hidden');
+        } catch (_) {}
+      }, 260);
+    }
+
+async function handleBookPhotoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      for (const file of files) {
+        const dataUrl = await resizeUploadedImage(file);
+        if (dataUrl) modalUserPhotos.push(dataUrl);
+      }
+      event.target.value = '';
+      renderBookModalPhotosPreview();
+    }
+
+function moveBook(bookId, delta) {
+      const lst = getActiveList();
+      const idx = lst.books.findIndex(b => b.id === bookId);
+      const nextIdx = idx + delta;
+      if (idx < 0 || nextIdx < 0 || nextIdx >= lst.books.length) return;
+      const [moved] = lst.books.splice(idx, 1);
+      lst.books.splice(nextIdx, 0, moved);
+      saveState();
+      renderAll();
+    }
+
+function openAddTierModal() {
+      document.getElementById('new-tier-label').value = '';
+      document.getElementById('new-tier-desc').value = '';
+      document.getElementById('tier-modal').classList.remove('hidden');
+    }
+
+function openBookModal(bookId = null) {
+      const lst = getActiveList();
+      const book = bookId ? lst.books.find(b => b.id === bookId) : null;
+
+      document.getElementById('book-modal-heading').textContent = book ? 'Edit Book' : 'Add Book';
+      document.getElementById('book-edit-id').value = book ? book.id : '';
+      document.getElementById('book-title-input').value = book ? (book.title || '') : '';
+      document.getElementById('book-author-input').value = book ? (book.author || '') : '';
+      document.getElementById('book-genre-input').value = book ? (book.genre || '') : '';
+      document.getElementById('book-pubdate-input').value = book ? (book.pubDate || '') : '';
+      document.getElementById('book-rating-input').value = book ? (book.rating ?? 4.0) : 4.5;
+      document.getElementById('book-date-input').value = book ? (book.dateFinished || '') : '';
+
+      const selectedFormats = new Set(book?.formats || []);
+      document.querySelectorAll('.book-format-cb').forEach(cb => {
+        cb.checked = selectedFormats.has(cb.value);
+      });
+
+      modalUserPhotos = Array.isArray(book?.userPhotos) ? [...book.userPhotos] : [];
+      renderBookModalPhotosPreview();
+
+      document.getElementById('autocomplete-results')?.classList.add('hidden');
+      document.getElementById('author-autocomplete-results')?.classList.add('hidden');
+      document.getElementById('book-modal').classList.remove('hidden');
+    }
+
+function openCoverModal(bookId) {
+      const lst = getActiveList();
+      const book = lst.books.find(b => b.id === bookId);
+      if (!book) return;
+      activeCoverBookId = bookId;
+      coverPickerFilter = 'all';
+
+      document.getElementById('cover-modal-title').textContent = book.title;
+      document.getElementById('cover-modal-subtitle').textContent = `${book.author}${book.pubDate ? ` · ${book.pubDate}` : ''}`;
+      document.getElementById('cover-modal-badge').textContent = (book.coverFormat || 'edition').toUpperCase();
+      document.getElementById('cover-modal-preview').src = book.coverUrl || '';
+      document.getElementById('cover-modal-caption').textContent = book.isbn ? `ISBN ${book.isbn}` : 'Custom edition';
+      document.getElementById('custom-cover-url-input').value = '';
+
+      const q = encodeURIComponent(`${book.title} ${book.author}`);
+      document.getElementById('cover-bookstore-links').innerHTML = `
+        <a href="https://www.indigo.ca/en-ca/search?q=${q}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-paper border border-line text-xs hover:bg-surfaceMuted">Indigo.ca ↗</a>
+        <a href="https://www.penguinrandomhouse.ca/search?q=${q}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-paper border border-line text-xs hover:bg-surfaceMuted">PRH Canada ↗</a>
+        <a href="https://www.amazon.ca/s?k=${q}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-paper border border-line text-xs hover:bg-surfaceMuted">Amazon.ca ↗</a>
+      `;
+
+      renderCoverCandidates(book);
+      fetchLiveCoverCandidates(book);
+      document.getElementById('cover-modal').classList.remove('hidden');
+    }
+
+function openEditFromCoverModal() {
+      const id = activeCoverBookId;
+      closeCoverModal();
+      if (id) openBookModal(id);
+    }
+
+function renderBookModalPhotosPreview() {
+      const strip = document.getElementById('book-photos-preview');
+      if (!strip) return;
+      if (!modalUserPhotos.length) {
+        strip.innerHTML = '';
+        return;
+      }
+      strip.innerHTML = modalUserPhotos
+        .map((src, i) => `
+          <div class="relative w-12 h-16 rounded-lg overflow-hidden border border-line bg-paper">
+            <img src="${src}" alt="Reading photo ${i + 1}" class="w-full h-full object-cover" />
+            <button type="button" onclick="modalUserPhotos.splice(${i}, 1); renderBookModalPhotosPreview();" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/75 text-white text-[9px] leading-none flex items-center justify-center" title="Remove photo">✕</button>
+          </div>
+        `)
+        .join('');
+    }
+
+function renderCoverThumbnail(book, sizeClass = 'w-16 sm:w-20') {
+      const fallback = `https://placehold.co/240x360/EAE5DC/5C574F?text=${encodeURIComponent(book.title.slice(0, 18))}`;
+      return `
+        <button type="button" data-cover-book-id="${escapeHtml(book.id)}" class="book-cover-frame ${sizeClass} rounded-xl overflow-hidden border border-line shrink-0 relative group focus:outline-none focus:ring-2 focus:ring-accent" title="Change cover">
+          <img src="${escapeHtml(book.coverUrl || fallback)}" alt="${escapeHtml(book.title)}" onerror="this.onerror=null;this.src='${fallback}';if(window.scheduleBookCoverRepair)window.scheduleBookCoverRepair('${escapeHtml(book.id)}');" class="w-full h-full object-cover" />
+          <span class="absolute inset-x-0 bottom-0 bg-black/65 text-white text-[10px] py-0.5 opacity-0 group-hover:opacity-100 transition text-center">Cover</span>
+        </button>
+      `;
+    }
+
+function resizeUploadedImage(file, maxDim = 960) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', 0.82));
+          };
+          img.onerror = () => resolve(null);
+          img.src = reader.result;
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+    }
+
+function saveThoughts(bookId, html) {
+      const lst = getActiveList();
+      const book = lst.books.find(b => b.id === bookId);
+      if (!book) return;
+      book.thoughts = html;
+      saveState();
+    }
+
+function setBookTier(bookId, tierId) {
+      const lst = getActiveList();
+      const b = lst.books.find(x => x.id === bookId);
+      if (!b) return;
+      b.tier = tierId;
+      saveState();
+      renderTierBoard();
+    }
+
+function setSortMode(mode) {
+      sortMode = mode;
+      const labels = {
+        rank: 'Rank Order',
+        'rating-desc': 'Highest Rating',
+        'title-asc': 'Title (A–Z)',
+        'author-asc': 'Author (A–Z)',
+        'date-desc': 'Date Finished',
+      };
+      document.getElementById('sort-label').textContent = labels[mode] || 'Rank Order';
+      renderAll();
+    }
+
+function toggleMoreMenu(e) {
+      e.stopPropagation();
+      document.getElementById('sort-dropdown')?.classList.add('hidden');
+      document.getElementById('more-dropdown')?.classList.toggle('hidden');
+    }
+
+function toggleSortMenu(e) {
+      e.stopPropagation();
+      document.getElementById('more-dropdown')?.classList.add('hidden');
+      document.getElementById('sort-dropdown')?.classList.toggle('hidden');
+    }
+
+function toggleThoughtsVisibility() {
+      showThoughts = !showThoughts;
+      document.getElementById('menu-toggle-thoughts').textContent = showThoughts ? 'Hide Thoughts' : 'Show Thoughts';
+      renderRankedList();
+    }
+
+function updateTierMeta(tierId, field, value) {
+      const lst = getActiveList();
+      const t = lst.tiers.find(x => x.id === tierId);
+      if (!t) return;
+      t[field] = (value || '').trim() || t[field];
+      saveState();
     }
 
     function getFilteredAndSortedBooks() {
@@ -4721,7 +5130,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       try {
         loadState();
         applyCoverPreferenceBackup(state);
-        switchView(state.view || 'list');
+        switchView('list');
         setTimeout(() => { ensureBookCoversHaveArt(); }, 600);
       } catch (err) {
         console.error('Failed to initialize app:', err);
