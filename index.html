@@ -3102,7 +3102,7 @@
       const url = getCoverUrlForBook(book);
       const tag = isButton ? 'button' : 'div';
       const btnAttrs = isButton
-        ? `type="button" draggable="false" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation(); openCoverModal('${escapeHtml(book.id)}')" title="Click to change cover thumbnail"`
+        ? `type="button" draggable="false" data-cover-book-id="${escapeHtml(book.id)}" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" title="Click to change cover thumbnail"`
         : '';
       const imgHtml = url
         ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(book.title)}" loading="lazy" class="book-cover-img w-full h-full object-cover" onerror="this.style.display='none'" />`
@@ -3457,68 +3457,42 @@
       if (book) renderCoverCandidatesInModal(book);
     }
 
-    function openCoverModal(bookId) {
-      const book = state.books.find(b => b.id === bookId);
-      if (!book) return;
-      activeCoverBookId = book.id;
-
-      const titleEl = document.getElementById('cover-modal-title');
-      const authorEl = document.getElementById('cover-modal-author');
-      const dateEl = document.getElementById('cover-modal-date');
-      const badgeEl = document.getElementById('cover-modal-edition-badge');
-      const editBtn = document.getElementById('cover-modal-edit-btn');
-      const customUrlInput = document.getElementById('cover-modal-custom-url');
-      const linksWrap = document.getElementById('cover-modal-bookstore-links');
-
-      if (titleEl) titleEl.textContent = book.title || 'Untitled';
-      if (authorEl) authorEl.textContent = book.author || '';
-      if (dateEl) dateEl.textContent = book.dateFinished ? ` · ${book.dateFinished}` : '';
-      if (badgeEl) {
-        const badgeText = [book.coverRegion || 'NA', book.coverFormat || ''].filter(Boolean).join(' · ').toUpperCase();
-        badgeEl.textContent = badgeText;
-        badgeEl.classList.toggle('hidden', !badgeText);
+    function toggleHideScans() {
+      hideScansEnabled = !hideScansEnabled;
+      const btn = document.getElementById('btn-hide-scans');
+      if (btn) {
+        btn.setAttribute('aria-pressed', String(hideScansEnabled));
+        btn.className = hideScansEnabled
+          ? 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all bg-terracotta/12 text-terracotta border-terracotta/30'
+          : 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all bg-white text-inkMuted border-hairline hover:text-ink';
       }
-      if (editBtn) {
-        editBtn.onclick = () => {
-          closeCoverModal();
-          openBookModal(book.id);
-        };
-      }
-      if (customUrlInput) customUrlInput.value = '';
-      if (linksWrap) {
-        const q = encodeURIComponent(`${book.title} ${book.author || ''}`.trim());
-        linksWrap.innerHTML = `
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-inkFaint">Check bookstores:</span>
-          <a href="https://www.indigo.ca/en-ca/search?q=${q}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[11px] font-medium text-ink hover:border-terracotta transition-colors">Indigo.ca ↗</a>
-          <a href="https://www.penguinrandomhouse.ca/search?q=${q}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[11px] font-medium text-ink hover:border-terracotta transition-colors">PRH Canada ↗</a>
-          <a href="https://www.amazon.ca/s?k=${q}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[11px] font-medium text-ink hover:border-terracotta transition-colors">Amazon.ca ↗</a>
-        `;
-      }
-
-      renderCoverModalPreview(book);
-      renderCoverCandidatesInModal(book);
-      document.getElementById('cover-modal')?.classList.remove('hidden');
-      fetchLiveCoverCandidatesForModal(book);
+      const book = state.books.find(b => b.id === activeCoverBookId);
+      if (book) renderCoverCandidatesInModal(book);
     }
 
-    function closeCoverModal() {
-      document.getElementById('cover-modal')?.classList.add('hidden');
-      activeCoverBookId = null;
-    }
+    // Delegated click listener so clicking any cover thumbnail always opens the picker
+    document.addEventListener('click', (e) => {
+      const thumbBtn = e.target.closest('button[data-cover-book-id]');
+      if (!thumbBtn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const bookId = thumbBtn.getAttribute('data-cover-book-id');
+      if (bookId) openCoverModal(bookId);
+    });
 
     function refreshMissingCovers() {
       document.getElementById('data-dropdown')?.classList.add('hidden');
       let updated = 0;
-      state.books.forEach((b, idx) => {
+      state.books.forEach(b => {
+        if (b.coverSelectedManually) return;
         const meta = ORIGINAL_BOOK_META_BY_TITLE.get(normalizeTitleKey(b.title));
-        if (!b.isbn && meta && meta.isbn) {
+        if (meta && meta.isbn && !b.isbn) {
           b.isbn = meta.isbn;
           b.coverLabel = meta.editionLabel || b.coverLabel;
           b.coverRegion = meta.editionRegion || b.coverRegion;
           b.coverFormat = meta.editionFormat || b.coverFormat;
           updated++;
         }
-        if (!b.color) b.color = SPINE_PALETTE[idx % SPINE_PALETTE.length].hex;
       });
       saveState();
       renderAll();
