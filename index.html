@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en"><head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Book Ranking — 2026</title>
@@ -2415,7 +2415,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           return `
             <article class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
               <div class="flex flex-col items-center gap-1 pt-1 shrink-0 w-9">
-                <span class="font-serif text-lg font-semibold text-ink">#${rank}</span>
+                <button type="button" onclick="setBookRank('${escapeHtml(book.id)}')" class="font-serif text-lg font-semibold text-accent underline rounded focus:outline-none focus:ring-2 focus:ring-accent/30" title="Enter a rank manually" aria-label="Change rank of ${escapeHtml(book.title)}, currently ${rank}">#${rank}</button>
                 <button onclick="moveBook('${escapeHtml(book.id)}', -1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move up">↑</button>
                 <button onclick="moveBook('${escapeHtml(book.id)}', 1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move down">↓</button>
               </div>
@@ -2474,6 +2474,31 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       if (!book) return;
       book.thoughts = html;
       saveState();
+    }
+
+    function setBookRank(bookId) {
+      const lst = getActiveList();
+      const current = lst.books.findIndex(b => b.id === bookId);
+      if (current < 0) return;
+      const input = prompt(`Enter a new rank (1-${lst.books.length}):`, String(current + 1));
+      if (input === null) return;
+      const text = input.trim();
+      if (!/^[0-9]+$/.test(text)) {
+        showToast('Enter a whole-number rank.');
+        return;
+      }
+      const rank = Number(text);
+      if (!Number.isSafeInteger(rank) || rank < 1 || rank > lst.books.length) {
+        showToast(`Rank must be between 1 and ${lst.books.length}.`);
+        return;
+      }
+      if (rank === current + 1) return;
+      const [book] = lst.books.splice(current, 1);
+      lst.books.splice(rank - 1, 0, book);
+      saveState();
+      setSortMode('rank');
+      renderAll();
+      showToast(`Moved to rank #${rank}`);
     }
 
     function moveBook(bookId, delta) {
