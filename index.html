@@ -157,6 +157,16 @@
         <div class="relative flex-1">
           <input id="search-input" type="search" oninput="renderAll()" placeholder="Search title, author, genre, format, or notes..." class="w-full px-3.5 py-2 rounded-xl bg-paper border border-line text-sm text-ink placeholder:text-inkMuted/70 focus:outline-none focus:ring-2 focus:ring-accent/30">
         </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-paper border border-line text-xs font-medium cursor-pointer">
+            <input id="show-reading-days" type="checkbox" onchange="toggleReadingDays(this.checked)" class="accent-[var(--accent)]">
+            Show read-in-days
+          </label>
+          <div class="inline-flex rounded-xl border border-line bg-paper p-1">
+            <button id="ranked-view-list" type="button" onclick="setRankedDisplay('list')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white shadow-sm">List</button>
+            <button id="ranked-view-tiles" type="button" onclick="setRankedDisplay('tiles')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-inkMuted">Tiles</button>
+          </div>
+        </div>
         <div class="relative">
           <button id="btn-sort-menu" onclick="toggleSortMenu(event)" class="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-paper hover:bg-surfaceMuted border border-line text-sm font-medium text-ink transition">
             Sort: <span id="sort-label">Rank Order</span>
@@ -1667,6 +1677,10 @@
             <input id="book-rating-input" type="number" step="0.5" min="0" max="5" value="4.5" class="w-full px-3.5 py-2 rounded-xl bg-paper border border-line text-sm">
           </div>
           <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1">Date Started</label>
+            <input id="book-start-date-input" type="date" class="w-full px-3.5 py-2 rounded-xl bg-paper border border-line text-sm">
+          </div>
+          <div>
             <label class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1">Date Finished</label>
             <input id="book-date-input" type="date" class="w-full px-3.5 py-2 rounded-xl bg-paper border border-line text-sm">
           </div>
@@ -1839,7 +1853,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
             <div class="space-y-1.5 pt-1">
               <div class="flex items-center justify-between gap-3 rounded-lg bg-paper border border-line px-3 py-2">
                 <label for="wrapped-book-rank-badge" class="text-xs font-medium">Show ranking badge on this book</label>
-                <input id="wrapped-book-rank-badge" type="checkbox" onchange="updateWrappedBookRankBadge(this.checked)" class="h-4 w-4 accent-[var(--accent)]">
+                <input id="wrapped-book-rank-badge" type="checkbox" checked onchange="updateWrappedBookRankBadge(this.checked)" class="h-5 w-5 accent-[var(--accent)]">
               </div>
               <label for="wrapped-book-thoughts-editor" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted">Book Thoughts (saves to list)</label>
               <div class="flex flex-wrap items-center gap-1 text-xs">
@@ -1904,6 +1918,14 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
               <label data-detail-modes="tier" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-tier-counts" type="checkbox" checked="" onchange="onWrappedDetailToggle('tierCounts', this.checked)"> Book Counts per Tier</label>
               <label data-detail-modes="book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-thoughts" type="checkbox" checked="" onchange="onWrappedDetailToggle('thoughts', this.checked)"> Book Thoughts</label>
               <label data-detail-modes="collage,tier,authors,book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer col-span-2"><input id="wrapped-opt-music" type="checkbox" checked="" onchange="onWrappedDetailToggle('music', this.checked)"> Include Background Music (Video Export)</label>
+              <label class="block col-span-2 text-xs font-semibold text-inkMuted">Background music style
+                <select id="wrapped-music-style" class="mt-1 w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm">
+                  <option value="ambient">Soft ambient piano</option>
+                  <option value="cinematic">Cinematic strings</option>
+                  <option value="lofi">Warm lo-fi</option>
+                  <option value="celestial">Celestial bells</option>
+                </select>
+              </label>
             </div>
           </div>
 
@@ -2265,6 +2287,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       const genre = document.getElementById('book-genre-input').value.trim();
       const pubDate = document.getElementById('book-pubdate-input').value.trim();
       const rating = Number(document.getElementById('book-rating-input').value) || 0;
+      const dateStarted = document.getElementById('book-start-date-input').value;
       const dateFinished = document.getElementById('book-date-input').value;
       const formats = Array.from(document.querySelectorAll('.book-format-cb:checked')).map(cb => cb.value);
 
@@ -2276,6 +2299,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           book.genre = genre;
           book.pubDate = pubDate;
           book.rating = rating;
+          book.dateStarted = dateStarted;
           book.dateFinished = dateFinished;
           book.formats = formats;
           book.userPhotos = [...modalUserPhotos];
@@ -2288,6 +2312,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           genre,
           pubDate,
           rating,
+          dateStarted,
           dateFinished,
           formats,
           tier: lst.tiers[1]?.id || 'B',
@@ -3183,6 +3208,10 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           .join('');
       }
       renderHighlightBookSlots();
+      const defaultRankBadge = document.getElementById('wrapped-book-rank-badge');
+      if (defaultRankBadge) defaultRankBadge.checked = true;
+      const activeHighlightBook = (lst.books || []).find(b => b.id === wrappedHighlightBookIds[0]);
+      if (activeHighlightBook) activeHighlightBook.rankBadgeEnabled = true;
       document.getElementById('wrapped-modal').classList.remove('hidden');
       syncWrappedBookThoughtsInput();
       syncWrappedDetailCheckboxes();
@@ -3268,7 +3297,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       return best;
     }
 
-    function createAmbientMusicTrack(durationSec = 15) {
+    function createAmbientMusicTrack(durationSec = 15, style = 'ambient') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
       const audioCtx = new AudioCtx();
@@ -3282,12 +3311,13 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       masterGain.connect(audioCtx.destination);
 
       // Warm ambient lo-fi chord progression (Fmaj7 -> Em7 -> Dm7 -> Cmaj7)
-      const chords = [
-        [174.61, 220.0, 261.63, 329.63],
-        [164.81, 196.0, 246.94, 293.66],
-        [146.83, 174.61, 220.0, 261.63],
-        [130.81, 164.81, 196.0, 246.94],
-      ];
+      const progressions = {
+        ambient: [[174.61,220,261.63,329.63],[164.81,196,246.94,293.66],[146.83,174.61,220,261.63],[130.81,164.81,196,246.94]],
+        cinematic: [[130.81,196,261.63,392],[146.83,220,293.66,440],[164.81,246.94,329.63,493.88],[130.81,196,261.63,392]],
+        lofi: [[110,164.81,220,261.63],[98,146.83,196,246.94],[130.81,196,261.63,311.13],[110,164.81,220,261.63]],
+        celestial: [[261.63,329.63,392,523.25],[293.66,369.99,440,587.33],[220,293.66,349.23,440],[261.63,329.63,392,523.25]]
+      };
+      const chords = progressions[style] || progressions.ambient;
       const chordLen = durationSec / chords.length;
       const now = audioCtx.currentTime;
 
@@ -3498,6 +3528,27 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         }
       }
 
+      // Elegant, restrained confetti around the top-ranked reveals.
+      if (progress > 0.20 && progress < 0.92) {
+        const revealPhase = (progress - 0.20) / 0.72;
+        const confettiAlpha = Math.min(0.72, 0.28 + revealPhase * 0.35);
+        ctx.save();
+        ctx.globalAlpha = confettiAlpha;
+        for (let i = 0; i < 34; i++) {
+          const seed = i * 97.13;
+          const x = (seed * 13.7 + progress * 210) % W;
+          const y = ((seed * 7.9 + progress * 920) % H);
+          const size = 3 + (i % 4);
+          ctx.fillStyle = ['#D9B875','#F2E5C7','#C77D62','#FFFFFF'][i % 4];
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(progress * 5 + i);
+          ctx.fillRect(-size / 2, -size, size, size * 2.2);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
       // Draw active zoom-in spotlight covers on top with dramatic glow for Top N
       spotlightQueue.forEach(({ img, book, localP, rankNum, isDramatic, holdCutoff }) => {
         const popP = easeOutCubic(Math.min(1, localP / (isDramatic ? 0.28 : 0.35)));
@@ -3554,6 +3605,21 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       ctx.font = '600 28px Newsreader, Georgia, serif';
       ctx.fillText('My Book Ranking · 2026', W / 2, 1848);
       ctx.restore();
+
+      // Final collective shimmer across every revealed book.
+      if (progress > 0.88) {
+        const shineP = (progress - 0.88) / 0.12;
+        const sweepX = -W * 0.35 + shineP * W * 1.7;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(shineP * Math.PI) * 0.42;
+        const shine = ctx.createLinearGradient(sweepX - 180, 0, sweepX + 180, 0);
+        shine.addColorStop(0, 'rgba(255,255,255,0)');
+        shine.addColorStop(0.5, 'rgba(255,255,255,0.9)');
+        shine.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = shine;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
     }
 
     function drawWrappedTierFrameSync(ctx, W, H, assets, progress) {
@@ -3900,19 +3966,19 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       const rank = books.findIndex(item => item.id === book.id) + 1;
       if (rank < 1) return;
       const label = `#${rank}`;
-      const fontSize = Math.max(20, Math.min(30, Math.round(width * 0.12)));
+      const fontSize = Math.max(28, Math.min(42, Math.round(width * 0.17)));
       ctx.save();
       ctx.font = `800 ${fontSize}px Inter, system-ui, sans-serif`;
       const textWidth = ctx.measureText(label).width;
       const pillW = textWidth + fontSize * 1.1;
       const pillH = fontSize * 1.55;
-      drawRoundRect(ctx, x + 12, y + 12, pillW, pillH, pillH / 2);
+      drawRoundRect(ctx, x + width - pillW - 12, y + 12, pillW, pillH, pillH / 2);
       ctx.fillStyle = paletteBadgeFill();
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, x + 12 + pillW / 2, y + 12 + pillH / 2);
+      ctx.fillText(label, x + width - pillW / 2 - 12, y + 12 + pillH / 2);
       ctx.restore();
     }
 
@@ -4478,7 +4544,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         const videoStream = canvas.captureStream(30);
         const combinedTracks = [...videoStream.getVideoTracks()];
         if (optMusic) {
-          musicObj = createAmbientMusicTrack(durationSec);
+          musicObj = createAmbientMusicTrack(durationSec, document.getElementById('wrapped-music-style')?.value || 'ambient');
           if (musicObj?.stream) {
             combinedTracks.push(...musicObj.stream.getAudioTracks());
           }
@@ -4831,6 +4897,7 @@ function openBookModal(bookId = null) {
       document.getElementById('book-genre-input').value = book ? (book.genre || '') : '';
       document.getElementById('book-pubdate-input').value = book ? (book.pubDate || '') : '';
       document.getElementById('book-rating-input').value = book ? (book.rating ?? 4.0) : 4.5;
+      document.getElementById('book-start-date-input').value = book ? (book.dateStarted || '') : '';
       document.getElementById('book-date-input').value = book ? (book.dateFinished || '') : '';
 
       const selectedFormats = new Set(book?.formats || []);
@@ -5013,10 +5080,39 @@ function updateTierMeta(tierId, field, value) {
       return filtered;
     }
 
+    let showReadingDays = false;
+    let rankedDisplayMode = 'list';
+    function getReadDurationDays(book) {
+      if (!book?.dateStarted || !book?.dateFinished) return null;
+      const start = new Date(`${book.dateStarted}T00:00:00`);
+      const end = new Date(`${book.dateFinished}T00:00:00`);
+      if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) return null;
+      return Math.max(1, Math.round((end - start) / 86400000) + 1);
+    }
+    function toggleReadingDays(enabled) {
+      showReadingDays = !!enabled;
+      renderRankedList();
+    }
+    function setRankedDisplay(mode) {
+      rankedDisplayMode = mode === 'tiles' ? 'tiles' : 'list';
+      const listBtn = document.getElementById('ranked-view-list');
+      const tileBtn = document.getElementById('ranked-view-tiles');
+      [listBtn, tileBtn].forEach((btn, idx) => {
+        const active = (idx === 0 ? 'list' : 'tiles') === rankedDisplayMode;
+        btn?.classList.toggle('bg-white', active);
+        btn?.classList.toggle('shadow-sm', active);
+        btn?.classList.toggle('text-inkMuted', !active);
+      });
+      renderRankedList();
+    }
+
     function renderRankedList() {
       const container = document.getElementById('ranked-list-container');
       if (!container) return;
       const items = getFilteredAndSortedBooks();
+      container.className = rankedDisplayMode === 'tiles'
+        ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3'
+        : 'space-y-3';
       if (!items.length) {
         container.innerHTML = `<div class="bg-surface border border-line rounded-2xl p-8 text-center text-sm text-inkMuted">No books match your search. Try clearing the search bar or adding a new book.</div>`;
         return;
@@ -5050,18 +5146,18 @@ function updateTierMeta(tierId, field, value) {
             : '';
 
           return `
-            <article class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
-              <div class="flex flex-col items-center gap-1 pt-1 shrink-0 w-9">
+            <article class="${rankedDisplayMode === 'tiles' ? 'bg-surface border border-line rounded-2xl p-3 flex flex-col gap-2' : 'bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start'}">
+              <div class="${rankedDisplayMode === 'tiles' ? 'flex items-center justify-between gap-2' : 'flex flex-col items-center gap-1 pt-1 shrink-0 w-9'}">
                 <span class="font-serif text-lg font-semibold text-ink">#${rank}</span>
                 <button onclick="moveBook('${escapeHtml(book.id)}', -1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move up">↑</button>
                 <button onclick="moveBook('${escapeHtml(book.id)}', 1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move down">↓</button>
               </div>
-              ${renderCoverButton(book)}
+              ${renderCoverButton(book, rankedDisplayMode === 'tiles' ? 'w-full' : '')}
               <div class="min-w-0 flex-1 space-y-2">
                 <div class="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 class="font-serif text-xl font-semibold leading-snug text-ink">${escapeHtml(book.title)}</h3>
-                    <p class="text-sm text-inkMuted">${escapeHtml(book.author)}${book.dateFinished ? ` · Finished ${escapeHtml(book.dateFinished)}` : ''}</p>
+                    <p class="text-sm text-inkMuted">${escapeHtml(book.author)}${book.dateFinished ? ` · Finished ${escapeHtml(book.dateFinished)}` : ''}${showReadingDays && book.dateStarted && book.dateFinished ? ` · Read in ${getReadDurationDays(book)} days` : ''}</p>
                   </div>
                   <div class="flex items-center gap-1.5">
                     <span class="px-2.5 py-1 rounded-lg bg-paper border border-line text-xs font-semibold">${Number(book.rating || 0).toFixed(1)} ★</span>
@@ -5130,6 +5226,7 @@ function updateTierMeta(tierId, field, value) {
       try {
         loadState();
         applyCoverPreferenceBackup(state);
+        state.view = 'list';
         switchView('list');
         setTimeout(() => { ensureBookCoversHaveArt(); }, 600);
       } catch (err) {
