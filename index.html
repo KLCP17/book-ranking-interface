@@ -191,7 +191,7 @@
     <!-- View 2: Ranked List -->
     <section id="view-list" class="space-y-3">
       <div id="ranked-list-container" class="space-y-3">
-            <article class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
+            <article data-drag-book="${escapeHtml(book.id)}" data-drag-view="list" class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
               <div class="flex flex-col items-center gap-1 pt-1 shrink-0 w-9">
                 <span class="font-serif text-lg font-semibold text-ink">#1</span>
                 <button onclick="moveBook('book_0tnqq73', -1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move up">↑</button>
@@ -1315,7 +1315,7 @@
                 </div>
                 <p contenteditable="true" onblur="updateTierMeta('S', 'description', this.textContent)" class="text-xs text-white/90 px-1.5 py-1 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">Unforgettable masterpieces</p>
               </div>
-              <div class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
+              <div data-drop-tier="${escapeHtml(tier.id)}" class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
                 
                   <div class="w-24 space-y-1">
                     
@@ -2416,6 +2416,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           return `
             <article class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
               <div class="flex flex-col items-center gap-1 pt-1 shrink-0 w-9">
+                <button type="button" class="rank-drag-handle w-9 py-1 rounded-lg bg-paper border border-line text-inkMuted cursor-grab" style="touch-action:none" onpointerdown="startBookDrag(event, '${escapeHtml(book.id)}', 'list')" aria-label="Drag ${escapeHtml(book.title)} to reorder" title="Drag to reorder">⠿</button>
                 <input type="number" min="1" max="${getActiveList().books.length}" step="1" value="${rank}" aria-label="Rank for ${escapeHtml(book.title)}" title="Type a rank and press Enter or click away" onchange="setBookRank('${escapeHtml(book.id)}', this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" class="w-12 px-1 py-1 text-center font-serif text-lg font-semibold text-accent bg-paper border border-line rounded-lg focus:outline-none focus:ring-2 focus:ring-accent/30" />
                 <button onclick="moveBook('${escapeHtml(book.id)}', -1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move up">↑</button>
                 <button onclick="moveBook('${escapeHtml(book.id)}', 1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move down">↓</button>
@@ -2498,6 +2499,64 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       renderAll();
     }
 
+    // Pointer-based drag handles work with mouse, pen, and touch.
+    let bookDrag = null;
+    function startBookDrag(event, bookId, view) {
+      if (event.button !== 0 || bookDrag) return;
+      event.preventDefault();
+      const source = event.currentTarget.closest('[data-drag-book]');
+      if (!source) return;
+      bookDrag = { bookId, view, source, pointerId: event.pointerId, target: null, moved: false, x: event.clientX, y: event.clientY };
+      source.style.opacity = '0.45';
+      document.body.style.userSelect = 'none';
+      window.addEventListener('pointermove', trackBookDrag);
+      window.addEventListener('pointerup', finishBookDrag);
+      window.addEventListener('pointercancel', cancelBookDrag);
+    }
+    function trackBookDrag(event) {
+      if (!bookDrag || event.pointerId !== bookDrag.pointerId) return;
+      if (Math.hypot(event.clientX - bookDrag.x, event.clientY - bookDrag.y) > 6) bookDrag.moved = true;
+      if (bookDrag.target) bookDrag.target.style.outline = '';
+      const el = document.elementFromPoint(event.clientX, event.clientY);
+      const target = bookDrag.view === 'list' ? el?.closest('[data-drag-view="list"]') :
+        (el?.closest('[data-drag-view="tier"]') || el?.closest('[data-drop-tier]'));
+      bookDrag.target = target && target !== bookDrag.source ? target : null;
+      if (bookDrag.target) bookDrag.target.style.outline = '3px dashed #9A442A';
+      if (event.clientY < 70) window.scrollBy(0, -14);
+      else if (event.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+    }
+    function cancelBookDrag() {
+      if (!bookDrag) return;
+      bookDrag.source.style.opacity = '';
+      if (bookDrag.target) bookDrag.target.style.outline = '';
+      document.body.style.userSelect = '';
+      bookDrag = null;
+      window.removeEventListener('pointermove', trackBookDrag);
+      window.removeEventListener('pointerup', finishBookDrag);
+      window.removeEventListener('pointercancel', cancelBookDrag);
+    }
+    function finishBookDrag(event) {
+      if (!bookDrag || event.pointerId !== bookDrag.pointerId) return;
+      const { bookId, view, target, moved } = bookDrag;
+      cancelBookDrag();
+      if (!moved || !target) return;
+      const lst = getActiveList();
+      const from = lst.books.findIndex(b => b.id === bookId);
+      if (from < 0) return;
+      const targetId = target.dataset.dragBook;
+      const tierId = view === 'tier' ? (target.closest('[data-drop-tier]')?.dataset.dropTier || target.dataset.dropTier) : null;
+      const to = targetId ? lst.books.findIndex(b => b.id === targetId) : -1;
+      if (view === 'list' && to < 0) return;
+      const [book] = lst.books.splice(from, 1);
+      if (view === 'tier' && tierId) book.tier = tierId;
+      let insertAt = to < 0 ? lst.books.length : lst.books.findIndex(b => b.id === targetId);
+      if (insertAt < 0) insertAt = lst.books.length;
+      lst.books.splice(insertAt, 0, book);
+      saveState();
+      if (view === 'list') setSortMode('rank');
+      renderAll();
+    }
+
     function moveBook(bookId, delta) {
       const lst = getActiveList();
       const idx = lst.books.findIndex(b => b.id === bookId);
@@ -2537,7 +2596,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
               </div>
               <div class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
                 ${booksInTier.length ? booksInTier.map(b => `
-                  <div class="w-24 space-y-1">
+                  <div data-drag-book="${escapeHtml(b.id)}" data-drag-view="tier" class="w-24 space-y-1">
+                    <button type="button" style="touch-action:none" onpointerdown="startBookDrag(event, '${escapeHtml(b.id)}', 'tier')" class="w-full rounded bg-paper border border-line text-xs text-inkMuted cursor-grab" aria-label="Drag ${escapeHtml(b.title)} to another position or tier">⠿ Drag</button>
                     ${renderCoverThumbnail(b, 'w-full')}
                     <p class="text-[11px] font-medium leading-tight line-clamp-2">${escapeHtml(b.title)}</p>
                     <select onchange="setBookTier('${escapeHtml(b.id)}', this.value)" class="w-full text-[10px] rounded border border-line bg-paper px-1 py-0.5">
