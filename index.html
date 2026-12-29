@@ -265,6 +265,7 @@
       position: absolute;
       inset: 0;
       z-index: 1;
+      pointer-events: none;
       transition: opacity 0.25s ease;
     }
 
@@ -2797,14 +2798,14 @@
       const url = getCoverUrlForBook(book);
       const tag = isButton ? 'button' : 'div';
       const btnAttrs = isButton
-        ? `type="button" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); openCoverModal('${escapeHtml(book.id)}')" title="Click to change cover thumbnail"`
+        ? `type="button" draggable="false" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onclick="event.stopPropagation(); openCoverModal('${escapeHtml(book.id)}')" title="Click to change cover thumbnail"`
         : '';
       const imgHtml = url
         ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(book.title)}" loading="lazy" class="book-cover-img w-full h-full object-cover" onerror="this.style.display='none'" />`
         : '';
 
       return `
-        <${tag} ${btnAttrs} class="book-cover-frame ${sizeClass} shrink-0 rounded-[5px] text-left cursor-pointer">
+        <${tag} ${btnAttrs} class="book-cover-frame ${sizeClass} shrink-0 rounded-[5px] text-left cursor-pointer relative z-10">
           ${buildStyledCoverHtml(book, compactFallback)}
           ${imgHtml}
         </${tag}>
