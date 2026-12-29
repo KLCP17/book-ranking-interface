@@ -836,6 +836,25 @@
           </div>
         </div>
 
+        <div>
+          <label for="form-owned-format" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1.5">
+            Format / Copy Owned (Optional)
+          </label>
+          <select
+            id="form-owned-format"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+          >
+            <option value="">Not specified</option>
+            <option value="Hardcover">Hardcover</option>
+            <option value="Paperback">Paperback</option>
+            <option value="Ebook">Ebook</option>
+            <option value="Audiobook">Audiobook</option>
+            <option value="Library">Library Copy</option>
+            <option value="ARC / Galley">ARC / Galley</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
         <div class="flex items-center justify-end">
           <button
             type="button"
@@ -1291,6 +1310,22 @@
           </div>
           <p id="cover-modal-count" class="text-[11px] text-inkFaint"></p>
           <div id="cover-modal-bookstore-links" class="flex flex-wrap items-center gap-1.5"></div>
+          <div class="flex items-center gap-1.5">
+            <input
+              id="cover-modal-custom-url"
+              type="url"
+              placeholder="Paste cover image URL (https://...) to add & select"
+              onkeydown="if (event.key === 'Enter') { event.preventDefault(); addCustomCoverInLightbox(); }"
+              class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-hairline text-xs text-ink placeholder:text-inkFaint focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+            />
+            <button
+              type="button"
+              onclick="addCustomCoverInLightbox()"
+              class="px-3 py-1.5 rounded-lg bg-terracotta hover:bg-terracottaDark text-white text-xs font-semibold transition-colors shrink-0"
+            >
+              Add
+            </button>
+          </div>
           <div id="cover-modal-grid" class="space-y-4"></div>
         </div>
       </div>
@@ -1618,11 +1653,11 @@
         author: 'R.F. Kuang',
         dateFinished: '15 September 2026',
         isbn: '9780063021426',
-        editionLabel: 'Hardcover (NA)',
+        editionLabel: 'Paperback (NA)',
         editionRegion: 'NA',
-        editionFormat: 'hardcover',
+        editionFormat: 'paperback',
         altEditions: [
-          { isbn: '9780063021433', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+          { isbn: '9780063021433', label: 'Hardcover (NA)', region: 'NA', format: 'hardcover' },
         ],
       },
       { title: 'Hollywood, Ending', author: 'John Green', dateFinished: '25 September 2026', isbn: '', editionLabel: '', editionRegion: 'NA', editionFormat: 'hardcover' },
@@ -1751,6 +1786,7 @@
           .replace(/^RF Kuang$/i, 'R.F. Kuang'),
         genre: String(b.genre || '').trim(),
         pubDate: String(b.pubDate || '').trim(),
+        ownedFormat: String(b.ownedFormat || '').trim(),
         dateStarted: String(b.dateStarted || '').trim(),
         dateFinished: String(b.dateFinished || '').trim(),
         showDateStarted: typeof b.showDateStarted === 'boolean' ? b.showDateStarted : false,
@@ -1761,10 +1797,13 @@
         color: b.color || SPINE_PALETTE[index % SPINE_PALETTE.length].hex,
         coverUrl: String(b.coverUrl || '').trim(),
         autoCoverUrl: String(b.autoCoverUrl || '').trim(),
+        customCovers: Array.isArray(b.customCovers) ? b.customCovers.filter(c => c && c.url) : [],
         isbn: String(b.isbn || (meta && meta.isbn) || '').trim(),
         coverLabel: String(b.coverLabel || (meta && meta.editionLabel) || '').trim(),
         coverRegion: String(b.coverRegion || (meta && meta.editionRegion) || '').trim(),
-        coverFormat: String(b.coverFormat || (meta && meta.editionFormat) || '').trim(),
+        coverFormat: (normalizeTitleKey(title) === 'babel' && String(b.isbn || '') === '9780063021426')
+          ? 'paperback'
+          : String(b.coverFormat || (meta && meta.editionFormat) || '').trim(),
         coverSelectedManually: Boolean(b.coverSelectedManually || b.coverUrl),
         useStyledCover: Boolean(b.useStyledCover),
       };
@@ -3093,6 +3132,41 @@
       }
     }
 
+    function addCustomCoverInLightbox() {
+      if (!activeCoverBookId) return;
+      const book = state.books.find(b => b.id === activeCoverBookId);
+      const input = document.getElementById('cover-modal-custom-url');
+      if (!book || !input) return;
+
+      const url = sanitizeCoverUrl(input.value);
+      if (!url) {
+        showToast('Please paste a valid https:// image URL.');
+        return;
+      }
+
+      if (!Array.isArray(book.customCovers)) book.customCovers = [];
+      if (!book.customCovers.some(c => c.url === url)) {
+        book.customCovers.unshift({
+          url,
+          label: 'Custom URL',
+          region: book.coverRegion || 'NA',
+          format: book.coverFormat || 'other',
+        });
+      }
+
+      book.coverUrl = url;
+      book.coverLabel = 'Custom URL';
+      book.coverSelectedManually = true;
+      book.useStyledCover = false;
+      input.value = '';
+
+      saveState();
+      renderCoverModalPreview(book);
+      renderCoverCandidatesInModal(book);
+      renderAll();
+      showToast('Added custom cover URL and selected it.');
+    }
+
     function openCoverModal(bookId) {
       const book = state.books.find(b => b.id === bookId);
       if (!book) return;
@@ -3330,9 +3404,10 @@
               : 'bg-parchmentDark text-ink border-hairline';
 
         const isJump = activeJumpBookId === book.id;
-        const metaBadgesHtml = (book.genre || book.pubDate)
+        const metaBadgesHtml = (book.genre || book.pubDate || book.ownedFormat)
           ? `
             <div class="flex flex-wrap items-center gap-1.5 mt-1">
+              ${book.ownedFormat ? `<span class="px-2 py-0.5 rounded-md bg-terracotta/10 border border-terracotta/25 text-[10px] font-semibold text-terracotta">${escapeHtml(book.ownedFormat)}</span>` : ''}
               ${book.genre ? `<span class="px-2 py-0.5 rounded-md bg-parchmentDark border border-hairline text-[10px] font-medium text-inkMuted">${escapeHtml(book.genre)}</span>` : ''}
               ${book.pubDate ? `<span class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[10px] font-medium text-inkFaint">Pub. ${escapeHtml(book.pubDate)}</span>` : ''}
             </div>
@@ -3870,6 +3945,7 @@
         document.getElementById('form-author').value = book.author;
         document.getElementById('form-genre').value = book.genre || '';
         document.getElementById('form-pub-date').value = book.pubDate || '';
+        document.getElementById('form-owned-format').value = book.ownedFormat || '';
         document.getElementById('form-date-started-picker').value = '';
         document.getElementById('form-date-started-text').value = book.dateStarted || '';
         document.getElementById('form-date-picker').value = '';
@@ -3906,6 +3982,7 @@
         document.getElementById('form-author').value = '';
         document.getElementById('form-genre').value = '';
         document.getElementById('form-pub-date').value = '';
+        document.getElementById('form-owned-format').value = '';
         document.getElementById('form-date-started-picker').value = '';
         document.getElementById('form-date-started-text').value = '';
         document.getElementById('form-date-picker').value = '';
@@ -3949,6 +4026,7 @@
       const author = document.getElementById('form-author').value.trim();
       const genre = document.getElementById('form-genre').value.trim();
       const pubDate = document.getElementById('form-pub-date').value.trim();
+      const ownedFormat = document.getElementById('form-owned-format').value.trim();
       const dateStarted = document.getElementById('form-date-started-text').value.trim();
       const dateFinished = document.getElementById('form-date-text').value.trim();
       const showDateStarted = Boolean(document.getElementById('form-show-date-started')?.checked);
@@ -3979,6 +4057,7 @@
         book.author = author;
         book.genre = genre;
         book.pubDate = pubDate;
+        book.ownedFormat = ownedFormat;
         book.dateStarted = dateStarted;
         book.dateFinished = dateFinished;
         book.showDateStarted = showDateStarted;
@@ -4011,6 +4090,7 @@
           author,
           genre,
           pubDate,
+          ownedFormat,
           dateStarted,
           dateFinished,
           showDateStarted,
