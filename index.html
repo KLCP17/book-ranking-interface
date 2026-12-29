@@ -2797,18 +2797,34 @@
       const url = getCoverUrlForBook(book);
       const tag = isButton ? 'button' : 'div';
       const btnAttrs = isButton
-        ? `type="button" onclick="openCoverModal('${escapeHtml(book.id)}')" title="View or choose cover editions"`
+        ? `type="button" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); openCoverModal('${escapeHtml(book.id)}')" title="Click to change cover thumbnail"`
         : '';
       const imgHtml = url
         ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(book.title)}" loading="lazy" class="book-cover-img w-full h-full object-cover" onerror="this.style.display='none'" />`
         : '';
 
       return `
-        <${tag} ${btnAttrs} class="book-cover-frame ${sizeClass} shrink-0 rounded-[5px] text-left">
+        <${tag} ${btnAttrs} class="book-cover-frame ${sizeClass} shrink-0 rounded-[5px] text-left cursor-pointer">
           ${buildStyledCoverHtml(book, compactFallback)}
           ${imgHtml}
         </${tag}>
       `;
+    }
+
+    function renderCoverModalPreview(book) {
+      const frame = document.getElementById('cover-modal-frame');
+      const labelEl = document.getElementById('cover-modal-current-label');
+      if (!frame || !book) return;
+      const url = getCoverUrlForBook(book);
+      frame.innerHTML = `
+        ${buildStyledCoverHtml(book, false)}
+        ${url ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(book.title)}" class="book-cover-img w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
+      `;
+      if (labelEl) {
+        labelEl.textContent = book.useStyledCover
+          ? 'Styled spine cover'
+          : (book.coverLabel || (url ? 'Selected cover' : 'Styled spine cover'));
+      }
     }
 
     function openCoverModal(bookId) {
