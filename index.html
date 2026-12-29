@@ -3457,17 +3457,48 @@
       if (book) renderCoverCandidatesInModal(book);
     }
 
-    function toggleHideScans() {
-      hideScansEnabled = !hideScansEnabled;
-      const btn = document.getElementById('btn-hide-scans');
-      if (btn) {
-        btn.setAttribute('aria-pressed', String(hideScansEnabled));
-        btn.className = hideScansEnabled
-          ? 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all bg-terracotta/12 text-terracotta border-terracotta/30'
-          : 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-all bg-white text-inkMuted border-hairline';
+    function openCoverModal(bookId) {
+      const book = state.books.find(b => b.id === bookId);
+      if (!book) return;
+      activeCoverBookId = book.id;
+
+      const titleEl = document.getElementById('cover-modal-title');
+      const authorEl = document.getElementById('cover-modal-author');
+      const dateEl = document.getElementById('cover-modal-date');
+      const badgeEl = document.getElementById('cover-modal-edition-badge');
+      const editBtn = document.getElementById('cover-modal-edit-btn');
+      const customUrlInput = document.getElementById('cover-modal-custom-url');
+      const linksWrap = document.getElementById('cover-modal-bookstore-links');
+
+      if (titleEl) titleEl.textContent = book.title || 'Untitled';
+      if (authorEl) authorEl.textContent = book.author || '';
+      if (dateEl) dateEl.textContent = book.dateFinished ? ` · ${book.dateFinished}` : '';
+      if (badgeEl) {
+        const badgeText = [book.coverRegion || 'NA', book.coverFormat || ''].filter(Boolean).join(' · ').toUpperCase();
+        badgeEl.textContent = badgeText;
+        badgeEl.classList.toggle('hidden', !badgeText);
       }
-      const book = state.books.find(b => b.id === activeCoverBookId);
-      if (book) renderCoverCandidatesInModal(book);
+      if (editBtn) {
+        editBtn.onclick = () => {
+          closeCoverModal();
+          openBookModal(book.id);
+        };
+      }
+      if (customUrlInput) customUrlInput.value = '';
+      if (linksWrap) {
+        const q = encodeURIComponent(`${book.title} ${book.author || ''}`.trim());
+        linksWrap.innerHTML = `
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-inkFaint">Check bookstores:</span>
+          <a href="https://www.indigo.ca/en-ca/search?q=${q}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[11px] font-medium text-ink hover:border-terracotta transition-colors">Indigo.ca ↗</a>
+          <a href="https://www.penguinrandomhouse.ca/search?q=${q}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[11px] font-medium text-ink hover:border-terracotta transition-colors">PRH Canada ↗</a>
+          <a href="https://www.amazon.ca/s?k=${q}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[11px] font-medium text-ink hover:border-terracotta transition-colors">Amazon.ca ↗</a>
+        `;
+      }
+
+      renderCoverModalPreview(book);
+      renderCoverCandidatesInModal(book);
+      document.getElementById('cover-modal')?.classList.remove('hidden');
+      fetchLiveCoverCandidatesForModal(book);
     }
 
     function closeCoverModal() {
