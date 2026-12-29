@@ -484,7 +484,7 @@
         <input
           id="search-input"
           type="text"
-          placeholder="Search title, author, date, or thoughts..."
+          placeholder="Search title, author, genre, date, or thoughts..."
           oninput="handleSearch(this.value)"
           class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink placeholder:text-inkFaint focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15 transition-all shadow-sm"
         />
@@ -608,7 +608,7 @@
               <circle cx="12" cy="19" r="1" />
             </svg>
           </button>
-          <div id="data-dropdown" class="hidden absolute right-0 mt-1.5 w-48 bg-white border border-hairline rounded-xl shadow-editorialHover py-1.5 z-40">
+          <div id="data-dropdown" class="hidden absolute right-0 mt-1.5 w-52 bg-white border border-hairline rounded-xl shadow-editorialHover py-1.5 z-40">
             <button type="button" onclick="exportJSON()" class="w-full text-left px-3.5 py-2 text-sm text-ink hover:bg-parchmentDark/70 flex items-center gap-2">
               <svg class="w-4 h-4 text-inkMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -627,6 +627,13 @@
               <input type="file" accept=".json,application/json" class="hidden" onchange="importJSON(event)" />
             </label>
             <div class="my-1 border-t border-hairline"></div>
+            <button type="button" onclick="refreshAllMetadata()" class="w-full text-left px-3.5 py-2 text-sm text-ink hover:bg-parchmentDark/70 flex items-center gap-2">
+              <svg class="w-4 h-4 text-[#4f6d5a]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+              <span>Auto-fill Genre &amp; Pub Date</span>
+            </button>
             <button type="button" onclick="refreshMissingCovers()" class="w-full text-left px-3.5 py-2 text-sm text-ink hover:bg-parchmentDark/70 flex items-center gap-2">
               <svg class="w-4 h-4 text-inkMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
@@ -712,7 +719,7 @@
       <div id="ranked-list-container" class="space-y-3"></div>
       <div id="list-empty" class="hidden text-center py-16 px-4 bg-white/60 border border-dashed border-hairline rounded-2xl">
         <p class="font-serif text-xl text-ink mb-1">No books match your filter</p>
-        <p class="text-sm text-inkMuted mb-4">Try another search term or add a new book to your 2026 list.</p>
+        <p class="text-sm text-inkMuted mb-4">Try another search term or add a new book to your list.</p>
         <button type="button" onclick="clearSearch()" class="px-4 py-2 rounded-lg bg-parchmentDark text-sm font-medium text-ink hover:bg-hairline transition-colors">
           Show all books
         </button>
@@ -802,6 +809,41 @@
             placeholder="e.g., Susanna Clarke"
             class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink placeholder:text-inkFaint focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
           />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="form-genre" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1.5">
+              Genre (Auto-pulled)
+            </label>
+            <input
+              id="form-genre"
+              type="text"
+              placeholder="e.g., Literary Fiction"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink placeholder:text-inkFaint focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+            />
+          </div>
+          <div>
+            <label for="form-pub-date" class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1.5">
+              Published (Auto-pulled)
+            </label>
+            <input
+              id="form-pub-date"
+              type="text"
+              placeholder="e.g., 2020"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-sm text-ink placeholder:text-inkFaint focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+            />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end">
+          <button
+            type="button"
+            onclick="autoFillMetaInModal()"
+            class="text-xs font-semibold text-terracotta hover:underline"
+          >
+            Auto-fill Genre &amp; Publication Date
+          </button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -1248,6 +1290,7 @@
             </button>
           </div>
           <p id="cover-modal-count" class="text-[11px] text-inkFaint"></p>
+          <div id="cover-modal-bookstore-links" class="flex flex-wrap items-center gap-1.5"></div>
           <div id="cover-modal-grid" class="space-y-4"></div>
         </div>
       </div>
@@ -1400,7 +1443,7 @@
           <span id="paste-list-count">0 books detected</span>
           <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
             <input id="paste-list-auto-cover" type="checkbox" checked class="rounded border-hairline text-terracotta focus:ring-terracotta/30" />
-            <span>Auto-fetch covers</span>
+            <span>Auto-fetch covers, genre &amp; pub date</span>
           </label>
         </div>
       </div>
@@ -1471,29 +1514,218 @@
     ]);
 
     const ORIGINAL_BOOKS_DATA = [
-      { title: 'The Secret of Secrets', author: 'Dan Brown', dateFinished: '', isbn: '9780385546898', editionLabel: 'Hardcover (CA/NA)', editionRegion: 'CA', editionFormat: 'hardcover' },
-      { title: 'Brother', author: 'David Chiandry', dateFinished: '', isbn: '9780771019098', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
-      { title: 'The Witch of Portobello', author: 'Paulo Coelho', dateFinished: '04 June 2026', isbn: '9780061338816', editionLabel: 'Paperback (NA)', editionRegion: 'NA', editionFormat: 'paperback' },
-      { title: 'Yellowface', author: 'RF Kuang', dateFinished: '07 June 2026', isbn: '9780063250833', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
-      { title: 'Fifteen Dogs', author: 'Andre Alexis', dateFinished: '', isbn: '9780385686174', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
-      { title: 'America Is Not The Heart', author: 'Elaine Castillo', dateFinished: '28 June 2026', isbn: '9780735222410', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      {
+        title: 'The Secret of Secrets',
+        author: 'Dan Brown',
+        dateFinished: '',
+        isbn: '9780385546898',
+        editionLabel: 'Hardcover (CA/NA)',
+        editionRegion: 'CA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9780593994559', label: 'Paperback (CA/NA)', region: 'CA', format: 'paperback' },
+        ],
+      },
+      {
+        title: 'Brother',
+        author: 'David Chariandy',
+        dateFinished: '',
+        isbn: '9780771019098',
+        editionLabel: 'Paperback (CA)',
+        editionRegion: 'CA',
+        editionFormat: 'paperback',
+        altEditions: [
+          { isbn: '9780771019081', label: 'Hardcover (CA)', region: 'CA', format: 'hardcover' },
+          { isbn: '9781635571288', label: 'Paperback (US)', region: 'NA', format: 'paperback' },
+          { isbn: '9781635571271', label: 'Hardcover (US)', region: 'NA', format: 'hardcover' },
+        ],
+      },
+      {
+        title: 'The Witch of Portobello',
+        author: 'Paulo Coelho',
+        dateFinished: '04 June 2026',
+        isbn: '9780061338816',
+        editionLabel: 'Paperback (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'paperback',
+        altEditions: [
+          { isbn: '9780061338809', label: 'Hardcover (NA)', region: 'NA', format: 'hardcover' },
+        ],
+      },
+      {
+        title: 'Yellowface',
+        author: 'R.F. Kuang',
+        dateFinished: '07 June 2026',
+        isbn: '9780063250833',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9780063250840', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
+      {
+        title: 'Fifteen Dogs',
+        author: 'Andre Alexis',
+        dateFinished: '',
+        isbn: '9780385686174',
+        editionLabel: 'Paperback (CA)',
+        editionRegion: 'CA',
+        editionFormat: 'paperback',
+        altEditions: [
+          { isbn: '9781552453056', label: 'Paperback (Coach House CA)', region: 'CA', format: 'paperback' },
+        ],
+      },
+      {
+        title: 'America Is Not the Heart',
+        author: 'Elaine Castillo',
+        dateFinished: '28 June 2026',
+        isbn: '9780735222410',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9780735222427', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
       { title: 'Scarborough', author: 'Catherine Hernandez', dateFinished: '', isbn: '9781551526775', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
-      { title: 'The Hallmarked Man', author: 'Robert Galbraith', dateFinished: '17 August 2026', isbn: '9780316590297', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
-      { title: 'Crying in H Mart', author: 'Michelle Zauner', dateFinished: '03 September 2026', isbn: '9780525657743', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
-      { title: 'Babel', author: 'R.F. Kuang', dateFinished: '15 September 2026', isbn: '9780063021426', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      {
+        title: 'The Hallmarked Man',
+        author: 'Robert Galbraith',
+        dateFinished: '17 August 2026',
+        isbn: '9780316590297',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9780316590303', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
+      {
+        title: 'Crying in H Mart',
+        author: 'Michelle Zauner',
+        dateFinished: '03 September 2026',
+        isbn: '9780525657743',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9781984898951', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
+      {
+        title: 'Babel',
+        author: 'R.F. Kuang',
+        dateFinished: '15 September 2026',
+        isbn: '9780063021426',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9780063021433', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
       { title: 'Hollywood, Ending', author: 'John Green', dateFinished: '25 September 2026', isbn: '', editionLabel: '', editionRegion: 'NA', editionFormat: 'hardcover' },
-      { title: 'This Is How You Lose The Time War', author: 'Amal El-Mohtar and Max Gladstone', dateFinished: '27 September 2026', isbn: '9781534430990', editionLabel: 'Paperback (NA)', editionRegion: 'NA', editionFormat: 'paperback' },
-      { title: 'Martyr!', author: 'Kaveh Akbar', dateFinished: '06 October 2026', isbn: '9780593470473', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'This Is How You Lose the Time War', author: 'Amal El-Mohtar and Max Gladstone', dateFinished: '27 September 2026', isbn: '9781534430990', editionLabel: 'Paperback (NA)', editionRegion: 'NA', editionFormat: 'paperback' },
+      {
+        title: 'Martyr!',
+        author: 'Kaveh Akbar',
+        dateFinished: '06 October 2026',
+        isbn: '9780593470473',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9780593685822', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
       { title: 'Bellevue Square', author: 'Michael Redhill', dateFinished: '11 October 2026', isbn: '9780771077272', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
-      { title: 'In The Beauty Of Their Dreams', author: 'Brenda Zosky Proulx', dateFinished: '11 November 2026', isbn: '', editionLabel: '', editionRegion: 'CA', editionFormat: 'paperback' },
-      { title: 'The Anthropocene Reviewed', author: 'John Green', dateFinished: '16 November 2026', isbn: '9780593334911', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
+      { title: 'In the Beauty of Their Dreams', author: 'Brenda Zosky Proulx', dateFinished: '11 November 2026', isbn: '', editionLabel: '', editionRegion: 'CA', editionFormat: 'paperback' },
+      {
+        title: 'The Anthropocene Reviewed',
+        author: 'John Green',
+        dateFinished: '16 November 2026',
+        isbn: '9780593334911',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9780593334928', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
       { title: 'Pastoral', author: 'Andre Alexis', dateFinished: '20 November 2026', isbn: '9781552452868', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
-      { title: 'The Invention of Hugo Cabret', author: 'Brian Selznick', dateFinished: '22 November 2026', isbn: '9780439813785', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
-      { title: 'Dungeon Crawler Carl', author: 'Matt Dinniman', dateFinished: '30 November 2026', isbn: '9780593820247', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
-      { title: 'Nineteen Eighty-Four', author: 'George Orwell', dateFinished: '07 December 2026', isbn: '9780141036144', editionLabel: 'Paperback (CA/UK)', editionRegion: 'CA', editionFormat: 'paperback' },
-      { title: 'The Blood of Olympus', author: 'Rick Riordan', dateFinished: '15 December 2026', isbn: '9781423146735', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
-      { title: 'Piranesi', author: 'Susanna Clarke', dateFinished: '19 December 2026', isbn: '9781635575637', editionLabel: 'Hardcover (NA)', editionRegion: 'NA', editionFormat: 'hardcover' },
-      { title: 'Childhood', author: 'Andre Alexis', dateFinished: '24 December 2026', isbn: '9780771018664', editionLabel: 'Paperback (CA)', editionRegion: 'CA', editionFormat: 'paperback' },
+      {
+        title: 'The Invention of Hugo Cabret',
+        author: 'Brian Selznick',
+        dateFinished: '22 November 2026',
+        isbn: '9780439813785',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9780545692540', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
+      {
+        title: 'Dungeon Crawler Carl',
+        author: 'Matt Dinniman',
+        dateFinished: '30 November 2026',
+        isbn: '9780593820247',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9780593820254', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
+      {
+        title: 'Nineteen Eighty-Four',
+        author: 'George Orwell',
+        dateFinished: '07 December 2026',
+        isbn: '9780141036144',
+        editionLabel: 'Paperback (CA/UK)',
+        editionRegion: 'CA',
+        editionFormat: 'paperback',
+        altEditions: [
+          { isbn: '9780451524935', label: 'Paperback (Signet NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
+      {
+        title: 'The Blood of Olympus',
+        author: 'Rick Riordan',
+        dateFinished: '15 December 2026',
+        isbn: '9781423146735',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9781423146780', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
+      {
+        title: 'Piranesi',
+        author: 'Susanna Clarke',
+        dateFinished: '19 December 2026',
+        isbn: '9781635575637',
+        editionLabel: 'Hardcover (NA)',
+        editionRegion: 'NA',
+        editionFormat: 'hardcover',
+        altEditions: [
+          { isbn: '9781635575996', label: 'Paperback (NA)', region: 'NA', format: 'paperback' },
+        ],
+      },
+      {
+        title: 'Childhood',
+        author: 'Andre Alexis',
+        dateFinished: '24 December 2026',
+        isbn: '9780771018664',
+        editionLabel: 'Paperback (CA)',
+        editionRegion: 'CA',
+        editionFormat: 'paperback',
+        altEditions: [
+          { isbn: '9780805059816', label: 'Hardcover (NA)', region: 'NA', format: 'hardcover' },
+        ],
+      },
     ];
 
     function normalizeTitleKey(title) {
@@ -1514,7 +1746,11 @@
       return {
         id: b.id || `bk_${Date.now()}_${index}`,
         title,
-        author: String(b.author || '').trim(),
+        author: String(b.author || '').trim()
+          .replace(/^David Chiandry$/i, 'David Chariandy')
+          .replace(/^RF Kuang$/i, 'R.F. Kuang'),
+        genre: String(b.genre || '').trim(),
+        pubDate: String(b.pubDate || '').trim(),
         dateStarted: String(b.dateStarted || '').trim(),
         dateFinished: String(b.dateFinished || '').trim(),
         showDateStarted: typeof b.showDateStarted === 'boolean' ? b.showDateStarted : false,
@@ -1876,7 +2112,7 @@
     }
 
     // =========================================================================
-    // 8. RANKED LIST RENDERING, STAR RATINGS, INLINE THOUGHTS & RANK INPUT
+    // 8. STAR RATINGS, AUTO-METADATA LOOKUP & SYNC HELPERS
     // =========================================================================
     const savedIndicators = new Map();
 
@@ -1987,52 +2223,125 @@
       renderModalStarWidget(null);
     }
 
-    async function autoFetchCoverForNewBook(bookId) {
-      const book = state.books.find(b => b.id === bookId);
-      if (!book || book.coverSelectedManually || book.coverUrl || book.useStyledCover) return;
+    async function fetchBookMetadata(title, author) {
+      const t = String(title || '').trim();
+      const a = String(author || '').trim();
+      if (!t) return { genre: '', pubDate: '', coverUrl: '', isbn: '' };
 
-      const q = encodeURIComponent(`${book.title} ${book.author}`.trim());
-      // 1. Try Open Library search first
+      const q = encodeURIComponent(`${t} ${a}`.trim());
+      let genre = '';
+      let pubDate = '';
+      let coverUrl = '';
+      let isbn = '';
+
+      // 1. Open Library (great for first_publish_year and subjects)
       try {
-        const res = await fetch(`https://openlibrary.org/search.json?q=${q}&limit=5`);
+        const olUrl = a
+          ? `https://openlibrary.org/search.json?title=${encodeURIComponent(t)}&author=${encodeURIComponent(a)}&limit=5`
+          : `https://openlibrary.org/search.json?title=${encodeURIComponent(t)}&limit=5`;
+        const res = await fetch(olUrl);
         if (res.ok) {
           const data = await res.json();
-          const hit = (data.docs || []).find(d => d.cover_i || (Array.isArray(d.isbn) && d.isbn.length));
+          const hit = (data.docs || [])[0];
           if (hit) {
-            if (Array.isArray(hit.isbn) && hit.isbn[0]) {
-              book.isbn = normalizeIsbn(hit.isbn[0]) || book.isbn;
+            if (hit.first_publish_year) pubDate = String(hit.first_publish_year);
+            if (Array.isArray(hit.subject) && hit.subject.length) {
+              const cleanSubject = hit.subject.find(s => !/accessible book|in library|protected daisy|lending library/i.test(s));
+              if (cleanSubject) genre = String(cleanSubject).trim();
             }
-            if (hit.cover_i) {
-              book.autoCoverUrl = `https://covers.openlibrary.org/b/id/${hit.cover_i}-L.jpg`;
-              book.coverLabel = book.coverLabel || 'Auto-matched edition';
-              saveState();
-              renderAll();
-              return;
-            }
+            if (Array.isArray(hit.isbn) && hit.isbn[0]) isbn = normalizeIsbn(hit.isbn[0]);
+            if (hit.cover_i) coverUrl = `https://covers.openlibrary.org/b/id/${hit.cover_i}-L.jpg`;
           }
         }
       } catch (err) {
-        // Fall through to Google Books
+        // Fallback to Google Books
       }
 
-      // 2. Fallback to Google Books API (prioritizing Canada/NA)
+      // 2. Google Books (fills missing genre/pubDate/cover with cleaner categories)
       try {
         const gRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${q}&country=CA&maxResults=5`);
         if (gRes.ok) {
           const gData = await gRes.json();
-          const item = (gData.items || []).find(it => it?.volumeInfo?.imageLinks?.thumbnail);
-          if (item) {
-            const thumb = String(item.volumeInfo.imageLinks.thumbnail).replace(/^http:\/\//i, 'https://');
-            book.autoCoverUrl = thumb;
-            book.coverLabel = book.coverLabel || 'Google Books (CA/NA)';
-            book.coverRegion = book.coverRegion || 'CA';
-            saveState();
-            renderAll();
+          const item = (gData.items || [])[0];
+          const info = item?.volumeInfo || {};
+          if (!pubDate && info.publishedDate) pubDate = String(info.publishedDate).slice(0, 4);
+          if (Array.isArray(info.categories) && info.categories.length) {
+            genre = String(info.categories[0]).trim();
+          }
+          if (!coverUrl && info.imageLinks?.thumbnail) {
+            coverUrl = String(info.imageLinks.thumbnail).replace(/^http:\/\//i, 'https://');
           }
         }
       } catch (err) {
-        // Leave styled cover fallback in place
+        // Ignore network errors
       }
+
+      return { genre, pubDate, coverUrl, isbn };
+    }
+
+    async function autoFillMetaInModal() {
+      const title = document.getElementById('form-title')?.value || '';
+      const author = document.getElementById('form-author')?.value || '';
+      if (!title.trim()) {
+        showToast('Enter a title first.');
+        return;
+      }
+      showToast('Looking up genre & publication date...', { key: 'meta-lookup', duration: 2500 });
+      const meta = await fetchBookMetadata(title, author);
+      const genreEl = document.getElementById('form-genre');
+      const pubEl = document.getElementById('form-pub-date');
+      if (genreEl && meta.genre) genreEl.value = meta.genre;
+      if (pubEl && meta.pubDate) pubEl.value = meta.pubDate;
+      showToast(
+        (meta.genre || meta.pubDate) ? 'Auto-filled genre & publication date.' : 'Could not find metadata for this book.',
+        { key: 'meta-lookup', duration: 3000 }
+      );
+    }
+
+    async function autoFetchCoverForNewBook(bookId) {
+      const book = state.books.find(b => b.id === bookId);
+      if (!book) return;
+      const meta = await fetchBookMetadata(book.title, book.author);
+      let changed = false;
+
+      if (!book.genre && meta.genre) {
+        book.genre = meta.genre;
+        changed = true;
+      }
+      if (!book.pubDate && meta.pubDate) {
+        book.pubDate = meta.pubDate;
+        changed = true;
+      }
+      if (!book.coverSelectedManually && !book.coverUrl && !book.useStyledCover) {
+        if (meta.isbn && !book.isbn) {
+          book.isbn = meta.isbn;
+          changed = true;
+        }
+        if (meta.coverUrl && !book.autoCoverUrl) {
+          book.autoCoverUrl = meta.coverUrl;
+          book.coverLabel = book.coverLabel || 'Auto-matched edition';
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        saveState();
+        renderAll();
+      }
+    }
+
+    async function refreshAllMetadata() {
+      document.getElementById('data-dropdown')?.classList.add('hidden');
+      const targets = state.books.filter(b => !b.genre || !b.pubDate);
+      if (!targets.length) {
+        showToast('All books already have genre & publication date.');
+        return;
+      }
+      showToast(`Fetching genre & pub dates for ${targets.length} book(s)...`, { key: 'bulk-meta', duration: 4000 });
+      for (let i = 0; i < targets.length; i++) {
+        await autoFetchCoverForNewBook(targets[i].id);
+      }
+      showToast('Finished updating genres & publication dates.', { key: 'bulk-meta', duration: 3500 });
     }
 
     function openSyncModal() {
@@ -2170,31 +2479,6 @@
 
     function isOpenLibraryUrl(url) {
       return /covers\.openlibrary\.org/i.test(String(url || ''));
-    }
-
-    function findMetaEditionByIsbn(meta, isbn) {
-      const norm = normalizeIsbn(isbn);
-      if (!meta || !norm) return null;
-      if (normalizeIsbn(meta.isbn) === norm) {
-        return {
-          isbn: norm,
-          label: meta.editionLabel || '',
-          region: meta.editionRegion || '',
-          format: meta.editionFormat || '',
-        };
-      }
-      const alts = Array.isArray(meta.altEditions) ? meta.altEditions : [];
-      for (const ed of alts) {
-        if (normalizeIsbn(ed.isbn) === norm) {
-          return {
-            isbn: norm,
-            label: ed.label || '',
-            region: ed.region || '',
-            format: ed.format || '',
-          };
-        }
-      }
-      return null;
     }
 
     function getCoverUrlForBook(book) {
@@ -2445,11 +2729,9 @@
 
       const results = [];
       for (const line of lines) {
-        // Strip leading numbering or bullet symbols like "1. ", "2) ", "- ", "• "
         let cleaned = line.replace(/^\s*(?:\d+[\.\)]\s*|[-*•–—]\s+)/, '').trim();
         if (!cleaned) continue;
 
-        // Extract optional trailing date in parentheses, e.g. "(15 June 2026)"
         let dateFinished = '';
         const parenMatch = cleaned.match(/\(([^()]+)\)\s*$/);
         if (parenMatch) {
@@ -2460,7 +2742,6 @@
           }
         }
 
-        // Split into title and author using common separators
         let title = cleaned;
         let author = '';
 
@@ -2523,7 +2804,6 @@
       const parsed = parseBookListText(input ? input.value : '');
       if (!parsed.length) return;
 
-      // Ensure an active list exists before adding books
       if (!Array.isArray(state.lists) || state.lists.length === 0) {
         const newId = `list_${Date.now()}`;
         const newList = {
@@ -2578,21 +2858,6 @@
         });
       }
     }
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        closeBookModal();
-        closeRankModal();
-        closeResetModal();
-        closeClearAllModal();
-        closeSyncModal();
-        closeCoverModal();
-        closeCloudAuthModal();
-        closeNewListModal();
-        closeManageListsModal();
-        closePasteListModal();
-      }
-    });
 
     function updateStats() {
       const total = state.books.length;
@@ -2704,7 +2969,7 @@
         }
         return base;
       });
-      const text = `2026 Book Ranking\n\n${lines.join('\n')}`;
+      const text = `${getActiveListName()}\n\n${lines.join('\n')}`;
 
       try {
         const ta = document.createElement('textarea');
@@ -2857,237 +3122,22 @@
         };
       }
 
-      renderCoverModalPreview(book);
-      renderCoverCandidatesInModal(book);
-
-      document.getElementById('cover-modal').classList.remove('hidden');
-      fetchLiveCoverCandidatesForModal(book);
-    }
-
-    const liveCoverCache = new Map();
-
-    async function fetchLiveCoverCandidatesForModal(book) {
-      if (!book) return;
-      const cacheKey = normalizeTitleKey(`${book.title} ${book.author}`);
-      if (liveCoverCache.has(cacheKey)) {
-        renderCoverCandidatesInModal(book, liveCoverCache.get(cacheKey));
-        return;
+      const storeLinks = document.getElementById('cover-modal-bookstore-links');
+      if (storeLinks) {
+        const q = encodeURIComponent(`${book.title} ${book.author}`.trim());
+        const isbnClean = normalizeIsbn(book.isbn || '');
+        const indigoUrl = `https://www.indigo.ca/en-ca/search?q=${q}`;
+        const prhCaUrl = `https://www.penguinrandomhouse.ca/search?q=${q}`;
+        const amazonCaUrl = isbnClean
+          ? `https://www.amazon.ca/s?k=${isbnClean}`
+          : `https://www.amazon.ca/s?k=${q}`;
+        storeLinks.innerHTML = `
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-inkFaint mr-1">Check bookstores:</span>
+          <a href="${indigoUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[10px] font-semibold text-ink hover:border-terracotta hover:text-terracotta transition-colors">Indigo.ca ↗</a>
+          <a href="${prhCaUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[10px] font-semibold text-ink hover:border-terracotta hover:text-terracotta transition-colors">PRH Canada ↗</a>
+          <a href="${amazonCaUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[10px] font-semibold text-ink hover:border-terracotta hover:text-terracotta transition-colors">Amazon.ca ↗</a>
+        `;
       }
-
-      const extras = [];
-      const seen = new Set();
-      const pushExtra = (entry) => {
-        if (!entry || !entry.url || seen.has(entry.url)) return;
-        seen.add(entry.url);
-        extras.push(entry);
-      };
-
-      const q = encodeURIComponent(`${book.title} ${book.author}`.trim());
-
-      // Fetch multiple editions from Open Library
-      try {
-        const res = await fetch(`https://openlibrary.org/search.json?q=${q}&limit=8`);
-        if (res.ok) {
-          const data = await res.json();
-          (data.docs || []).forEach(doc => {
-            const firstIsbn = Array.isArray(doc.isbn) && doc.isbn[0] ? normalizeIsbn(doc.isbn[0]) : '';
-            if (doc.cover_i) {
-              pushExtra({
-                url: `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`,
-                isbn: firstIsbn,
-                source: 'Open Library',
-                label: doc.title ? `${doc.title}${doc.first_publish_year ? ` (${doc.first_publish_year})` : ''}` : 'Open Library Edition',
-                region: 'NA',
-                format: 'other',
-                isScan: false,
-              });
-            }
-          });
-        }
-      } catch (err) {
-        // Ignore network errors
-      }
-
-      // Fetch multiple editions from Google Books (CA/NA prioritized)
-      try {
-        const gRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${q}&country=CA&maxResults=8`);
-        if (gRes.ok) {
-          const gData = await gRes.json();
-          (gData.items || []).forEach(item => {
-            const info = item?.volumeInfo || {};
-            const thumb = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail;
-            if (!thumb) return;
-            const httpsThumb = String(thumb).replace(/^http:\/\//i, 'https://');
-            const isbns = Array.isArray(info.industryIdentifiers) ? info.industryIdentifiers : [];
-            const isbn13 = isbns.find(x => x.type === 'ISBN_13')?.identifier || isbns[0]?.identifier || '';
-            pushExtra({
-              url: httpsThumb,
-              isbn: normalizeIsbn(isbn13),
-              source: 'Google Books',
-              label: info.publisher ? `${info.publisher}${info.publishedDate ? ` · ${info.publishedDate.slice(0, 4)}` : ''}` : (info.title || 'Google Books Edition'),
-              region: 'CA',
-              format: 'other',
-              isScan: false,
-            });
-          });
-        }
-      } catch (err) {
-        // Ignore network errors
-      }
-
-      liveCoverCache.set(cacheKey, extras);
-      if (activeCoverBookId === book.id) {
-        renderCoverCandidatesInModal(book, extras);
-      }
-    }
-
-    function buildCoverCandidatesForBook(book) {
-      const meta = ORIGINAL_BOOK_META_BY_TITLE.get(normalizeTitleKey(book.title));
-      const candidates = [];
-      const seenUrls = new Set();
-
-      const addCandidate = (entry) => {
-        if (!entry || !entry.url || seenUrls.has(entry.url)) return;
-        seenUrls.add(entry.url);
-        candidates.push(entry);
-      };
-
-      const pushIsbnEntry = (isbnRaw, label, region, format, isScan = false) => {
-        const isbn = normalizeIsbn(isbnRaw);
-        if (!isbn) return;
-        const prhUrl = VERIFIED_PRH_ISBNS.has(isbn)
-          ? `https://images.penguinrandomhouse.com/cover/${isbn}`
-          : '';
-        if (prhUrl) {
-          addCandidate({
-            url: prhUrl,
-            isbn,
-            source: 'PRH',
-            label: label || `PRH · ${isbn}`,
-            region: region || 'NA',
-            format: format || 'other',
-            isScan: false,
-          });
-        }
-        addCandidate({
-          url: `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`,
-          isbn,
-          source: isScan ? 'Scan' : 'Open Library',
-          label: label || `Edition · ${isbn}`,
-          region: region || 'NA',
-          format: format || 'other',
-          isScan: true,
-        });
-      };
-
-      if (book.isbn) {
-        pushIsbnEntry(book.isbn, book.coverLabel || 'Current ISBN Edition', book.coverRegion || 'NA', book.coverFormat || 'other');
-      }
-      if (meta) {
-        pushIsbnEntry(meta.isbn, meta.editionLabel || 'Primary Edition', meta.editionRegion || 'NA', meta.editionFormat || 'other');
-        (meta.altEditions || []).forEach(ed => {
-          pushIsbnEntry(ed.isbn, ed.label, ed.region, ed.format);
-        });
-      }
-
-      return candidates;
-    }
-
-    function renderCoverCandidatesInModal(book, extraCandidates = null) {
-      const grid = document.getElementById('cover-modal-grid');
-      const countEl = document.getElementById('cover-modal-count');
-      if (!grid) return;
-
-      const cacheKey = normalizeTitleKey(`${book.title} ${book.author}`);
-      const liveExtras = extraCandidates || liveCoverCache.get(cacheKey) || [];
-      const base = buildCoverCandidatesForBook(book);
-      const seenUrls = new Set(base.map(c => c.url));
-      const all = [...base];
-      liveExtras.forEach(c => {
-        if (!seenUrls.has(c.url)) {
-          seenUrls.add(c.url);
-          all.push(c);
-        }
-      });
-
-      const filtered = all.filter(c => {
-        if (hideScansEnabled && c.isScan && c.url !== getCoverUrlForBook(book)) return false;
-        if (coverRegionFilter === 'na') return c.region === 'CA' || c.region === 'NA';
-        if (coverRegionFilter === 'other') return c.region !== 'CA' && c.region !== 'NA';
-        return true;
-      });
-
-      if (countEl) {
-        countEl.textContent = `${filtered.length} cover version${filtered.length === 1 ? '' : 's'} shown`;
-      }
-
-      const groups = [
-        { key: 'hardcover', title: 'Hardcover / Hardbound' },
-        { key: 'paperback', title: 'Paperback' },
-        { key: 'other', title: 'Other Editions' },
-      ];
-
-      const currentUrl = getCoverUrlForBook(book);
-      let html = '';
-
-      groups.forEach(g => {
-        const items = filtered.filter(c => (g.key === 'other' ? (c.format !== 'hardcover' && c.format !== 'paperback') : c.format === g.key));
-        if (!items.length) return;
-        html += `<div>
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-inkMuted mb-2">${g.title} (${items.length})</div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            ${items.map(c => {
-              const selected = !book.useStyledCover && currentUrl === c.url;
-              return `
-                <button
-                  type="button"
-                  data-cover-url="${escapeHtml(c.url)}"
-                  data-cover-isbn="${escapeHtml(c.isbn || '')}"
-                  data-cover-label="${escapeHtml(c.label || '')}"
-                  data-cover-region="${escapeHtml(c.region || '')}"
-                  data-cover-format="${escapeHtml(c.format || '')}"
-                  onclick="selectCoverInLightboxFromEl(this)"
-                  class="cover-option-card ${selected ? 'is-selected' : ''} relative flex flex-col items-center p-2 rounded-xl bg-white border border-hairline text-left"
-                >
-                  <div class="selected-check absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded-full bg-terracotta text-white text-[11px] font-bold items-center justify-center">✓</div>
-                  <div class="book-cover-frame w-[64px] h-[96px] rounded-[4px] mb-1.5">
-                    <img src="${escapeHtml(c.url)}" alt="${escapeHtml(c.label)}" loading="lazy" class="book-cover-img w-full h-full object-cover" onerror="this.closest('.cover-option-card').remove()" />
-                  </div>
-                  <div class="w-full text-[10px] font-semibold text-ink truncate">${escapeHtml(c.label || c.source)}</div>
-                  <div class="w-full text-[9px] text-inkFaint truncate">${escapeHtml(c.region || '')} · ${escapeHtml(c.source)}</div>
-                </button>
-              `;
-            }).join('')}
-          </div>
-        </div>`;
-      });
-
-      grid.innerHTML = html || '<p class="text-xs text-inkMuted py-6 text-center">No editions match this filter. Try toggling Hide Scans or switching regions.</p>';
-    }
-
-    function selectCoverInLightboxFromEl(el) {
-      if (!activeCoverBookId) return;
-      const book = state.books.find(b => b.id === activeCoverBookId);
-      if (!book) return;
-
-      const prev = {
-        coverUrl: book.coverUrl,
-        isbn: book.isbn,
-        coverLabel: book.coverLabel,
-        coverRegion: book.coverRegion,
-        coverFormat: book.coverFormat,
-        coverSelectedManually: book.coverSelectedManually,
-        useStyledCover: book.useStyledCover,
-      };
-
-      book.coverUrl = el.getAttribute('data-cover-url') || '';
-      book.isbn = el.getAttribute('data-cover-isbn') || book.isbn;
-      book.coverLabel = el.getAttribute('data-cover-label') || '';
-      book.coverRegion = el.getAttribute('data-cover-region') || '';
-      book.coverFormat = el.getAttribute('data-cover-format') || '';
-      book.coverSelectedManually = true;
-      book.useStyledCover = false;
-      saveState();
 
       renderCoverModalPreview(book);
       renderCoverCandidatesInModal(book);
@@ -3259,6 +3309,8 @@
           return (
             book.title.toLowerCase().includes(searchQuery) ||
             book.author.toLowerCase().includes(searchQuery) ||
+            (book.genre || '').toLowerCase().includes(searchQuery) ||
+            (book.pubDate || '').toLowerCase().includes(searchQuery) ||
             book.dateFinished.toLowerCase().includes(searchQuery) ||
             (book.thoughts || '').toLowerCase().includes(searchQuery)
           );
@@ -3278,6 +3330,15 @@
               : 'bg-parchmentDark text-ink border-hairline';
 
         const isJump = activeJumpBookId === book.id;
+        const metaBadgesHtml = (book.genre || book.pubDate)
+          ? `
+            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+              ${book.genre ? `<span class="px-2 py-0.5 rounded-md bg-parchmentDark border border-hairline text-[10px] font-medium text-inkMuted">${escapeHtml(book.genre)}</span>` : ''}
+              ${book.pubDate ? `<span class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[10px] font-medium text-inkFaint">Pub. ${escapeHtml(book.pubDate)}</span>` : ''}
+            </div>
+          `
+          : '';
+
         const thoughtsSection = state.showThoughts
           ? `
             <div class="thoughts-wrapper mt-3 pt-2.5 border-t border-hairline/70" onmousedown="event.stopPropagation()">
@@ -3359,6 +3420,7 @@
                     <p class="text-xs sm:text-sm text-inkMuted mt-0.5">
                       ${escapeHtml(book.author)}${formatBookDateMetaHtml(book)}
                     </p>
+                    ${metaBadgesHtml}
                     <div class="flex flex-wrap items-center gap-2 mt-1.5" onmousedown="event.stopPropagation()">
                       <div
                         class="inline-flex items-center gap-0.5 cursor-pointer py-0.5"
@@ -3455,6 +3517,7 @@
           return (
             b.title.toLowerCase().includes(searchQuery) ||
             b.author.toLowerCase().includes(searchQuery) ||
+            (b.genre || '').toLowerCase().includes(searchQuery) ||
             (b.thoughts || '').toLowerCase().includes(searchQuery)
           );
         });
@@ -3805,6 +3868,8 @@
         idInput.value = book.id;
         document.getElementById('form-title').value = book.title;
         document.getElementById('form-author').value = book.author;
+        document.getElementById('form-genre').value = book.genre || '';
+        document.getElementById('form-pub-date').value = book.pubDate || '';
         document.getElementById('form-date-started-picker').value = '';
         document.getElementById('form-date-started-text').value = book.dateStarted || '';
         document.getElementById('form-date-picker').value = '';
@@ -3839,6 +3904,8 @@
         idInput.value = '';
         document.getElementById('form-title').value = '';
         document.getElementById('form-author').value = '';
+        document.getElementById('form-genre').value = '';
+        document.getElementById('form-pub-date').value = '';
         document.getElementById('form-date-started-picker').value = '';
         document.getElementById('form-date-started-text').value = '';
         document.getElementById('form-date-picker').value = '';
@@ -3880,6 +3947,8 @@
       const id = document.getElementById('form-book-id').value.trim();
       const title = document.getElementById('form-title').value.trim();
       const author = document.getElementById('form-author').value.trim();
+      const genre = document.getElementById('form-genre').value.trim();
+      const pubDate = document.getElementById('form-pub-date').value.trim();
       const dateStarted = document.getElementById('form-date-started-text').value.trim();
       const dateFinished = document.getElementById('form-date-text').value.trim();
       const showDateStarted = Boolean(document.getElementById('form-show-date-started')?.checked);
@@ -3908,6 +3977,8 @@
         const book = state.books[idx];
         book.title = title;
         book.author = author;
+        book.genre = genre;
+        book.pubDate = pubDate;
         book.dateStarted = dateStarted;
         book.dateFinished = dateFinished;
         book.showDateStarted = showDateStarted;
@@ -3938,6 +4009,8 @@
           id: `bk_${Date.now()}`,
           title,
           author,
+          genre,
+          pubDate,
           dateStarted,
           dateFinished,
           showDateStarted,
@@ -3963,9 +4036,7 @@
         closeBookModal();
         renderAll();
         showToast(`Added "${title}" at #${targetIdx + 1}.`);
-        if (!newBook.coverUrl && !newBook.useStyledCover) {
-          autoFetchCoverForNewBook(newBook.id);
-        }
+        autoFetchCoverForNewBook(newBook.id);
       }
     }
 
@@ -4015,6 +4086,32 @@
       });
     }
 
+    function openClearAllModal() {
+      document.getElementById('data-dropdown')?.classList.add('hidden');
+      document.getElementById('clear-all-modal')?.classList.remove('hidden');
+    }
+
+    function closeClearAllModal() {
+      document.getElementById('clear-all-modal')?.classList.add('hidden');
+    }
+
+    function confirmClearAllBooks() {
+      const prevSnapshot = JSON.parse(JSON.stringify(state));
+      state.books = [];
+      state.tiers = { S: [], A: [], B: [], C: [], D: [], unranked: [] };
+      saveState();
+      closeClearAllModal();
+      renderAll();
+      showToast('Cleared all books from this list.', {
+        undoLabel: 'Undo',
+        onUndo: () => {
+          state = prevSnapshot;
+          saveState();
+          renderAll();
+        },
+      });
+    }
+
     function closeRankModal() {
       document.getElementById('rank-modal')?.classList.add('hidden');
     }
@@ -4030,6 +4127,7 @@
         closeCloudAuthModal();
         closeNewListModal();
         closeManageListsModal();
+        closePasteListModal();
       }
     });
 
