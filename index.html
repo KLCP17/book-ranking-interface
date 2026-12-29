@@ -3163,56 +3163,254 @@
       saveState();
       renderCoverModalPreview(book);
       renderCoverCandidatesInModal(book);
-      renderAll();
-      showToast('Added custom cover URL and selected it.');
+      document.getElementById('cover-modal')?.classList.remove('hidden');
+      fetchLiveCoverCandidatesForModal(book);
     }
 
-    function openCoverModal(bookId) {
-      const book = state.books.find(b => b.id === bookId);
-      if (!book) return;
-      activeCoverBookId = bookId;
-      coverRegionFilter = 'all';
+    function buildCoverCandidatesForBook(book) {
+      const candidates = [];
+      const seenUrls = new Set();
+      const pushUnique = (item) => {
+        if (!item || !item.url || seenUrls.has(item.url)) return;
+        seenUrls.add(item.url);
+        candidates.push(item);
+      };
 
-      document.getElementById('cover-modal-title').textContent = book.title;
-      document.getElementById('cover-modal-author').textContent = book.author;
-      document.getElementById('cover-modal-date').textContent = book.dateFinished ? ` · ${book.dateFinished}` : '';
+      if (Array.isArray(book.customCovers)) {
+        book.customCovers.forEach(c => {
+          pushUnique({
+            url: c.url,
+            isbn: '',
+            label: c.label || 'Custom URL',
+            region: c.region || 'NA',
+            format: c.format || 'other',
+            source: 'Custom',
+            isScan: false,
+          });
+        });
+      }
 
-      const badge = document.getElementById('cover-modal-edition-badge');
-      const badgeParts = [book.coverRegion, book.coverFormat].filter(Boolean);
-      if (badge) {
-        if (badgeParts.length) {
-          badge.textContent = badgeParts.join(' · ');
-          badge.classList.remove('hidden');
-        } else {
-          badge.classList.add('hidden');
+      if (book.coverUrl) {
+        pushUnique({
+          url: book.coverUrl,
+          isbn: book.isbn || '',
+          label: book.coverLabel || 'Saved Cover',
+          region: book.coverRegion || 'NA',
+          format: book.coverFormat || 'other',
+          source: 'Saved',
+          isScan: isOpenLibraryUrl(book.coverUrl),
+        });
+      }
+
+      const meta = ORIGINAL_BOOK_META_BY_TITLE.get(normalizeTitleKey(book.title));
+      const isbnList = [];
+      if (book.isbn) isbnList.push({ isbn: book.isbn, label: book.coverLabel || 'Primary Edition', region: book.coverRegion || 'NA', format: book.coverFormat || 'other' });
+      if (meta && meta.isbn) isbnList.push({ isbn: meta.isbn, label: meta.editionLabel || 'Primary Edition', region: meta.editionRegion || 'NA', format: meta.editionFormat || 'other' });
+      if (meta && Array.isArray(meta.altEditions)) isbnList.push(...meta.altEditions);
+
+      const seenIsbns = new Set();
+      isbnList.forEach(ed => {
+        const clean = normalizeIsbn(ed.isbn);
+        if (!clean || seenIsbns.has(clean)) return;
+        seenIsbns.add(clean);
+        const isPrh = VERIFIED_PRH_ISBNS.has(clean);
+        const url = isPrh
+          ? `https://images.penguinrandomhouse.com/cover/${clean}`
+          : `https://covers.openlibrary.org/b/isbn/${clean}-L.jpg?default=false`;
+        pushUnique({
+          url,
+          isbn: clean,
+          label: ed.label || (isPrh ? 'PRH Edition' : `ISBN ${clean}`),
+          region: ed.region || 'NA',
+          format: ed.format || 'other',
+          source: isPrh ? 'PRH' : 'Open Library',
+          isScan: !isPrh,
+        });
+      });
+
+      if (book.autoCoverUrl) {
+        pushUnique({
+          url: book.autoCoverUrl,
+          isbn: book.isbn || '',
+          label: book.coverLabel || 'Auto-matched',
+          region: book.coverRegion || 'NA',
+          format: book.coverFormat || 'other',
+          source: 'Auto',
+          isScan: isOpenLibraryUrl(book.autoCoverUrl),
+        });
+      }
+
+      return candidates;
+    }
+
+    const liveCoverCache = new Map();
+
+    async function fetchLiveCoverCandidatesForModal(book) {
+      if (!book || !book.title) return;
+      const key = `${normalizeTitleKey(book.title)}|${normalizeTitleKey(book.author)}`;
+      if (liveCoverCache.has(key)) {
+        renderCoverCandidatesInModal(book);
+        return;
+      }
+
+      const found = [];
+      const targetNorm = normalizeTitleKey(book.title);
+      const t = encodeURIComponent(book.title);
+      const a = encodeURIComponent(book.author || '');
+
+      try {
+        const gUrl = book.author
+          ? `https://www.googleapis.com/books/v1/volumes?q=intitle:${t}+inauthor:${a}&country=CA&maxResults=10`
+          : `https://www.googleapis.com/books/v1/volumes?q=intitle:${t}&country=CA&maxResults=10`;
+        const gRes = await fetch(gUrl);
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          (gData.items || []).forEach(item => {
+            const info = item?.volumeInfo || {};
+            const itemTitleNorm = normalizeTitleKey(info.title || '');
+            if (!itemTitleNorm || (!itemTitleNorm.includes(targetNorm) && !targetNorm.includes(itemTitleNorm))) return;
+            const thumb = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail;
+            if (!thumb) return;
+            const secureUrl = String(thumb).replace(/^http:\/\//i, 'https://');
+            const desc = `${info.title || ''} ${info.subtitle || ''} ${info.publisher || ''}`.toLowerCase();
+            const fmt = /hardcover|hardbound/.test(desc) ? 'hardcover' : (/paperback|softcover|trade paper/.test(desc) ? 'paperback' : 'other');
+            found.push({
+              url: secureUrl,
+              isbn: '',
+              label: `${info.title || book.title}${info.publishedDate ? ` (${String(info.publishedDate).slice(0, 4)})` : ''}`,
+              region: 'NA',
+              format: fmt,
+              source: 'Google Books',
+              isScan: false,
+            });
+          });
         }
+      } catch (err) {
+        // Ignore network errors
       }
 
-      const editBtn = document.getElementById('cover-modal-edit-btn');
-      if (editBtn) {
-        editBtn.onclick = () => {
-          closeCoverModal();
-          openBookModal(book.id);
-        };
+      try {
+        const olUrl = book.author
+          ? `https://openlibrary.org/search.json?title=${t}&author=${a}&limit=8`
+          : `https://openlibrary.org/search.json?title=${t}&limit=8`;
+        const olRes = await fetch(olUrl);
+        if (olRes.ok) {
+          const olData = await olRes.json();
+          (olData.docs || []).forEach(doc => {
+            const docTitleNorm = normalizeTitleKey(doc.title || '');
+            if (!docTitleNorm || (!docTitleNorm.includes(targetNorm) && !targetNorm.includes(docTitleNorm))) return;
+            if (!doc.cover_i) return;
+            found.push({
+              url: `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`,
+              isbn: Array.isArray(doc.isbn) && doc.isbn[0] ? normalizeIsbn(doc.isbn[0]) : '',
+              label: `${doc.title || book.title}${doc.first_publish_year ? ` (${doc.first_publish_year})` : ''}`,
+              region: 'NA',
+              format: 'other',
+              source: 'Open Library',
+              isScan: true,
+            });
+          });
+        }
+      } catch (err) {
+        // Ignore network errors
       }
 
-      const storeLinks = document.getElementById('cover-modal-bookstore-links');
-      if (storeLinks) {
-        const q = encodeURIComponent(`${book.title} ${book.author}`.trim());
-        const isbnClean = normalizeIsbn(book.isbn || '');
-        const indigoUrl = `https://www.indigo.ca/en-ca/search?q=${q}`;
-        const prhCaUrl = `https://www.penguinrandomhouse.ca/search?q=${q}`;
-        const amazonCaUrl = isbnClean
-          ? `https://www.amazon.ca/s?k=${isbnClean}`
-          : `https://www.amazon.ca/s?k=${q}`;
-        storeLinks.innerHTML = `
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-inkFaint mr-1">Check bookstores:</span>
-          <a href="${indigoUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[10px] font-semibold text-ink hover:border-terracotta hover:text-terracotta transition-colors">Indigo.ca ↗</a>
-          <a href="${prhCaUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[10px] font-semibold text-ink hover:border-terracotta hover:text-terracotta transition-colors">PRH Canada ↗</a>
-          <a href="${amazonCaUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-md bg-white border border-hairline text-[10px] font-semibold text-ink hover:border-terracotta hover:text-terracotta transition-colors">Amazon.ca ↗</a>
-        `;
+      liveCoverCache.set(key, found);
+      if (activeCoverBookId === book.id) {
+        renderCoverCandidatesInModal(book);
+      }
+    }
+
+    function renderCoverCandidatesInModal(book) {
+      const grid = document.getElementById('cover-modal-grid');
+      const countEl = document.getElementById('cover-modal-count');
+      if (!grid || !book) return;
+
+      const key = `${normalizeTitleKey(book.title)}|${normalizeTitleKey(book.author)}`;
+      const base = buildCoverCandidatesForBook(book);
+      const live = liveCoverCache.get(key) || [];
+      const seen = new Set(base.map(c => c.url));
+      const all = [...base];
+      live.forEach(c => {
+        if (c && c.url && !seen.has(c.url)) {
+          seen.add(c.url);
+          all.push(c);
+        }
+      });
+
+      const filtered = all.filter(c => {
+        if (hideScansEnabled && c.isScan && !book.coverUrl && c.url !== getCoverUrlForBook(book)) return false;
+        if (coverRegionFilter === 'na') return /CA|NA|US/i.test(c.region || 'NA');
+        if (coverRegionFilter === 'other') return !/CA|NA|US/i.test(c.region || 'NA');
+        return true;
+      });
+
+      if (countEl) {
+        countEl.textContent = `${filtered.length} cover ${filtered.length === 1 ? 'version' : 'versions'} shown`;
       }
 
+      if (!filtered.length) {
+        grid.innerHTML = `<p class="text-xs text-inkMuted py-4">No covers match the current filter. Try turning off <strong>Hide Scans</strong>, switching to <strong>All</strong>, or pasting a cover URL above.</p>`;
+        return;
+      }
+
+      const activeUrl = getCoverUrlForBook(book);
+      const groups = [
+        { key: 'hardcover', title: 'Hardcover / Hardbound', items: filtered.filter(c => c.format === 'hardcover') },
+        { key: 'paperback', title: 'Paperback', items: filtered.filter(c => c.format === 'paperback') },
+        { key: 'other', title: 'Other Editions', items: filtered.filter(c => c.format !== 'hardcover' && c.format !== 'paperback') },
+      ].filter(g => g.items.length > 0);
+
+      grid.innerHTML = groups.map(g => `
+        <div>
+          <h4 class="text-[11px] font-semibold uppercase tracking-wider text-inkMuted mb-2">${escapeHtml(g.title)} (${g.items.length})</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            ${g.items.map(c => {
+              const isSelected = !book.useStyledCover && activeUrl === c.url;
+              return `
+                <button
+                  type="button"
+                  onclick="selectCoverCandidateInLightbox('${escapeHtml(c.url)}', '${escapeHtml(c.isbn || '')}', '${escapeHtml(c.label || '')}', '${escapeHtml(c.region || 'NA')}', '${escapeHtml(c.format || 'other')}')"
+                  class="cover-option-card ${isSelected ? 'is-selected' : ''} relative flex flex-col items-center p-2.5 rounded-xl bg-white border border-hairline text-left"
+                >
+                  <span class="selected-check absolute top-2 right-2 w-5 h-5 rounded-full bg-terracotta text-white items-center justify-center text-[11px] font-bold shadow-sm">✓</span>
+                  <div class="book-cover-frame w-[68px] h-[102px] rounded-[4px] mb-2">
+                    <img src="${escapeHtml(c.url)}" alt="${escapeHtml(c.label)}" loading="lazy" class="book-cover-img w-full h-full object-cover" onerror="this.closest('.cover-option-card').style.display='none'" />
+                  </div>
+                  <div class="w-full text-[11px] font-semibold text-ink truncate">${escapeHtml(c.label)}</div>
+                  <div class="w-full text-[10px] text-inkFaint truncate">${escapeHtml(c.region || 'NA')} · ${escapeHtml(c.source || '')}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function selectCoverCandidateInLightbox(url, isbn, label, region, format) {
+      if (!activeCoverBookId) return;
+      const book = state.books.find(b => b.id === activeCoverBookId);
+      if (!book) return;
+
+      const prev = {
+        coverUrl: book.coverUrl,
+        isbn: book.isbn,
+        coverLabel: book.coverLabel,
+        coverRegion: book.coverRegion,
+        coverFormat: book.coverFormat,
+        coverSelectedManually: book.coverSelectedManually,
+        useStyledCover: book.useStyledCover,
+      };
+
+      book.coverUrl = url;
+      if (isbn) book.isbn = isbn;
+      book.coverLabel = label || 'Selected edition';
+      book.coverRegion = region || 'NA';
+      book.coverFormat = format || 'other';
+      book.coverSelectedManually = true;
+      book.useStyledCover = false;
+
+      saveState();
       renderCoverModalPreview(book);
       renderCoverCandidatesInModal(book);
       renderAll();
