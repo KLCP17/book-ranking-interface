@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Book Ranking</title>
+  <title>My Book Ranking — Personal Reading Ledger</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
@@ -92,13 +92,6 @@
     }
     .thought-tools { display: none; }
     .thought-box:focus-within .thought-tools { display: flex; }
-    .star-btn {
-      position: relative;
-      display: inline-flex;
-      width: 18px;
-      height: 18px;
-      cursor: pointer;
-    }
     @media (max-width: 639px) {
       .mobile-sheet {
         position: fixed !important;
@@ -114,6 +107,7 @@
   </style>
 </head>
 <body class="min-h-screen bg-paper text-ink font-sans">
+  <!-- Sticky Header -->
   <header class="sticky top-0 z-30 bg-paper/95 backdrop-blur border-b border-line">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
@@ -136,7 +130,7 @@
   </header>
 
   <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <!-- Controls bar (context-aware: hides list-specific actions on Your Lists) -->
+    <!-- Context-Aware Controls Bar -->
     <section id="list-controls-bar" class="bg-surface border border-line rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2.5">
@@ -208,7 +202,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3 bg-surface border border-line rounded-2xl p-4">
         <div>
           <h2 class="font-serif text-xl font-semibold text-ink">Tier Board</h2>
-          <p class="text-xs sm:text-sm text-inkMuted">Click any tier label or description to edit inline. Click a book cover to switch editions or click the note badge to edit thoughts.</p>
+          <p class="text-xs sm:text-sm text-inkMuted">Click any tier label or description to edit inline. Click a book cover to switch editions or click the note link to edit thoughts.</p>
         </div>
         <button onclick="openAddTierModal()" class="px-3.5 py-2 rounded-xl bg-accent hover:bg-accent/90 text-white text-sm font-medium transition">+ Add Tier</button>
       </div>
@@ -448,9 +442,11 @@
     </div>
   </div>
 
+  <!-- Toast Notification -->
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-xl bg-ink text-white text-sm shadow-lg"></div>
 
   <script>
+    // Constants & Starter Data
     const STORAGE_KEY = 'book_ranking_2026_v2';
     const SPINE_PALETTE = ['#6E3B2B', '#2F5D50', '#2E4A62', '#6C5432', '#4C4A54', '#7C3F58', '#3B5C6E'];
     const ORIGINAL_BOOKS_DATA = [
@@ -495,6 +491,7 @@
       cardBorder: 'rgba(255,255,255,0.14)',
     };
 
+    // Helpers
     const $id = id => document.getElementById(id);
     const uid = p => `${p}_${Math.random().toString(36).slice(2, 9)}`;
     const escapeHtml = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -507,6 +504,7 @@
       return Math.max(1, Math.round(ms / 86400000) + 1);
     };
 
+    // Application State
     let state = null;
     let sortMode = 'rank';
     let showThoughts = true;
@@ -691,9 +689,11 @@
     function deleteBook(id) {
       const l = getActiveList();
       const i = l.books.findIndex(b => b.id === id);
-      if (i < 0 || !confirm(`Delete “${l.books[i].title}”?`)) return;
+      if (i < 0) return;
+      const removed = l.books[i];
       l.books.splice(i, 1);
       commit();
+      showToast(`Removed “${removed.title}”`);
     }
 
     function setSortMode(m) {
@@ -783,7 +783,21 @@
         const thought = stripHtmlToText(b.thoughts);
         return `${i + 1}. ${b.title} — ${b.author} (${Number(b.rating || 0).toFixed(2)}★)${thought ? `\n   Thoughts: ${thought}` : ''}`;
       });
-      navigator.clipboard?.writeText(`${l.name}\n\n${lines.join('\n')}`).then(() => showToast('List copied to clipboard'));
+      const text = `${l.name}\n\n${lines.join('\n')}`;
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('List copied to clipboard')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('List copied to clipboard'); } catch (_) {}
+      ta.remove();
     }
 
     function exportJsonData() {
@@ -819,7 +833,8 @@
       }
       try {
         const q = `${book.title} ${book.author}`;
-        const d = await (await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&country=CA&maxResults=3`)).json();
+        const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&country=CA&maxResults=3`);
+        const d = await res.json();
         const thumb = d?.items?.[0]?.volumeInfo?.imageLinks?.thumbnail;
         if (thumb) return thumb.replace(/^http:/, 'https:');
       } catch (_) {}
@@ -839,6 +854,7 @@
       showToast(updated ? `Updated ${updated} covers` : 'All covers already set');
     }
 
+    // Book Modal
     function openBookModal(id = '') {
       const b = id ? findBook(id) : null;
       $id('book-modal-heading').textContent = b ? 'Edit Book' : 'Add Book';
@@ -954,7 +970,8 @@
       };
       try {
         const q = `${book.title} ${book.author}`;
-        const d = await (await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&country=CA&maxResults=10`)).json();
+        const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&country=CA&maxResults=10`);
+        const d = await res.json();
         for (const item of d?.items || []) {
           const vi = item.volumeInfo || {};
           const raw = vi.imageLinks?.thumbnail || vi.imageLinks?.smallThumbnail;
@@ -966,7 +983,8 @@
         }
       } catch (_) {}
       try {
-        const d = await (await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.author)}&limit=6`)).json();
+        const res = await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.author)}&limit=6`);
+        const d = await res.json();
         for (const doc of d?.docs || []) {
           if (doc.cover_i) {
             push({
@@ -1032,6 +1050,7 @@
       }).join('') || '<p class="text-sm text-inkMuted">No covers match the current filter.</p>';
     }
 
+    // Rendering Helpers
     function renderCoverInner(book) {
       const fb = localCoverSvg(book);
       const bg = book?.spineColor || spineColorFor(book?.title);
@@ -1195,7 +1214,7 @@
       renderTierBoard();
     }
 
-    // ---- Canvas & Wrapped Helpers ----
+    // Canvas & Wrapped Helpers
     function drawRoundRect(ctx, x, y, w, h, r) {
       ctx.beginPath();
       ctx.moveTo(x + r, y);
@@ -1268,9 +1287,9 @@
       const key = String(name || '').trim().toLowerCase();
       if (!key) return null;
       if (authorPortraitCache.has(key)) return authorPortraitCache.get(key);
-      // 1) OpenLibrary author portrait (normalize /authors/ prefix)
       try {
-        const d = await (await fetch(`https://openlibrary.org/search/authors.json?q=${encodeURIComponent(name)}&limit=1`)).json();
+        const res = await fetch(`https://openlibrary.org/search/authors.json?q=${encodeURIComponent(name)}&limit=1`);
+        const d = await res.json();
         const rawKey = String(d?.docs?.[0]?.key || '').replace(/^\/authors\//, '');
         if (rawKey) {
           const url = `https://covers.openlibrary.org/a/olid/${rawKey}-M.jpg?default=false`;
@@ -1278,9 +1297,9 @@
           if (ok) { authorPortraitCache.set(key, url); return url; }
         }
       } catch (_) {}
-      // 2) Wikipedia REST API fallback
       try {
-        const w = await (await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(name)}`)).json();
+        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(name)}`);
+        const w = await res.json();
         const src = w?.thumbnail?.source;
         if (src) { authorPortraitCache.set(key, src); return src; }
       } catch (_) {}
@@ -1315,3 +1334,294 @@
     }
 
     function setWrappedMode(m) {
+      wrappedMode = m;
+      document.querySelectorAll('[data-wrapped-mode]').forEach(btn => {
+        const active = btn.getAttribute('data-wrapped-mode') === m;
+        btn.className = active
+          ? 'px-2.5 py-2 rounded-xl border border-accent bg-accentSoft text-accent text-xs font-semibold'
+          : 'px-2.5 py-2 rounded-xl border border-line bg-paper text-ink text-xs font-semibold';
+      });
+      $id('wrapped-book-group').classList.toggle('hidden', m !== 'book');
+      renderWrappedCanvas();
+    }
+
+    function renderWrappedHighlightSelectors() {
+      const count = Number($id('wrapped-highlight-count')?.value || 1);
+      const books = getActiveList().books || [];
+      $id('wrapped-highlight-slots').innerHTML = Array.from({ length: count }).map((_, i) => `
+        <select id="wrapped-slot-${i}" onchange="syncWrappedBookThoughtsInput(); renderWrappedCanvas();" class="w-full px-3 py-1.5 rounded-lg bg-paper border border-line text-xs">
+          ${books.map((b, idx) => `<option value="${b.id}" ${idx === i ? 'selected' : ''}>#${idx + 1} · ${escapeHtml(b.title)}</option>`).join('')}
+        </select>
+      `).join('');
+      syncWrappedBookThoughtsInput();
+    }
+
+    function syncWrappedBookThoughtsInput() {
+      const id = $id('wrapped-slot-0')?.value;
+      const b = id ? findBook(id) : getActiveList().books[0];
+      $id('wrapped-book-thoughts-editor').innerHTML = b?.thoughts || '';
+    }
+
+    function updateWrappedBookThoughts(h) {
+      const id = $id('wrapped-slot-0')?.value;
+      const b = id ? findBook(id) : getActiveList().books[0];
+      if (!b) return;
+      b.thoughts = h;
+      saveState();
+      renderWrappedCanvas();
+    }
+
+    async function renderWrappedCanvas(revealProgress = 1) {
+      const canvas = $id('wrapped-canvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      const p = WRAPPED_THEME;
+      const list = getActiveList();
+      const books = list.books || [];
+      const reverse = Boolean($id('wrapped-opt-reverse-reveal')?.checked);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, p.bgTop);
+      grad.addColorStop(1, p.bgBottom);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = p.accent;
+      ctx.textAlign = 'center';
+      ctx.font = '600 22px Inter, sans-serif';
+      ctx.fillText('PERSONAL READING LEDGER', W / 2, 78);
+      ctx.fillStyle = p.text;
+      ctx.font = '700 58px Newsreader, Georgia, serif';
+
+      if (wrappedMode === 'collage') {
+        ctx.fillText(list.name, W / 2, 148);
+        const showRanks = Boolean($id('wrapped-opt-ranks')?.checked);
+        const cols = 4, gap = 22, cw = 200, ch = 300, startY = 220;
+        const ordered = reverse ? [...books].reverse() : books;
+        const visibleCount = Math.max(1, Math.ceil(ordered.length * revealProgress));
+        for (let i = 0; i < Math.min(ordered.length, visibleCount); i++) {
+          const b = ordered[i];
+          const row = Math.floor(i / cols);
+          const col = i % cols;
+          const itemsInRow = Math.min(cols, ordered.length - row * cols);
+          const rowWidth = itemsInRow * cw + (itemsInRow - 1) * gap;
+          const x = (W - rowWidth) / 2 + col * (cw + gap);
+          const y = startY + row * (ch + gap);
+          if (y + ch > H - 40) break;
+          const img = await loadCorsImage(b.coverUrl);
+          if (img) ctx.drawImage(img, x, y, cw, ch);
+          else drawWrappedFallbackCover(ctx, b, x, y, cw, ch);
+          if (showRanks) {
+            const rankNum = books.indexOf(b) + 1;
+            ctx.fillStyle = 'rgba(28,27,24,0.88)';
+            ctx.fillRect(x + 8, y + 8, 46, 32);
+            ctx.fillStyle = '#FFF';
+            ctx.font = '700 18px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`#${rankNum}`, x + 31, y + 30);
+          }
+        }
+        $id('wrapped-status').textContent = `List Collage · ${books.length} books${reverse ? ' (reverse reveal)' : ''}`;
+        return;
+      }
+
+      if (wrappedMode === 'tier') {
+        ctx.fillText(`${list.name} · Tier Board`, W / 2, 148);
+        const tiers = [...(list.tiers || [])];
+        if (reverse) tiers.reverse();
+        const rowH = Math.min(250, (H - 260) / Math.max(1, tiers.length));
+        const visibleCount = Math.max(1, Math.ceil(tiers.length * revealProgress));
+        for (let i = 0; i < visibleCount; i++) {
+          const t = tiers[i];
+          const y = 210 + i * (rowH + 18);
+          ctx.fillStyle = p.card;
+          drawRoundRect(ctx, 70, y, W - 140, rowH, 18);
+          ctx.fill();
+          ctx.fillStyle = t.color || '#6E6A63';
+          drawRoundRect(ctx, 70, y, 160, rowH, 18);
+          ctx.fill();
+          ctx.fillStyle = '#FFF';
+          ctx.textAlign = 'center';
+          ctx.font = '700 54px Newsreader, Georgia, serif';
+          ctx.fillText(t.label, 150, y + rowH / 2 + 18);
+
+          const tb = books.filter(b => (b.tier || 'B') === t.id).slice(0, 5);
+          for (let j = 0; j < tb.length; j++) {
+            const bx = 256 + j * 144;
+            const by = y + 20;
+            const bw = 122;
+            const bh = rowH - 40;
+            const img = await loadCorsImage(tb[j].coverUrl);
+            if (img) ctx.drawImage(img, bx, by, bw, bh);
+            else drawWrappedFallbackCover(ctx, tb[j], bx, by, bw, bh);
+          }
+        }
+        $id('wrapped-status').textContent = `Tier Board${reverse ? ' (reverse reveal: bottom → top)' : ''}`;
+        return;
+      }
+
+      if (wrappedMode === 'authors') {
+        ctx.fillText('Top Authors', W / 2, 148);
+        const map = new Map();
+        books.forEach((b, idx) => {
+          const a = b.author || 'Unknown';
+          if (!map.has(a)) map.set(a, { name: a, count: 0, bestRank: idx + 1, books: [] });
+          const entry = map.get(a);
+          entry.count++;
+          entry.bestRank = Math.min(entry.bestRank, idx + 1);
+          entry.books.push(b);
+        });
+        let authors = Array.from(map.values()).sort((a, b) => b.count - a.count || a.bestRank - b.bestRank).slice(0, 6);
+        if (reverse) authors.reverse();
+        const showPortrait = Boolean($id('wrapped-opt-author-portrait')?.checked);
+        const showCount = Boolean($id('wrapped-opt-author-count')?.checked);
+        const showBest = Boolean($id('wrapped-opt-author-best')?.checked);
+        const visibleCount = Math.max(1, Math.ceil(authors.length * revealProgress));
+
+        for (let i = 0; i < visibleCount; i++) {
+          const a = authors[i];
+          const y = 215 + i * 195;
+          ctx.fillStyle = p.card;
+          drawRoundRect(ctx, 70, y, W - 140, 170, 20);
+          ctx.fill();
+
+          if (showPortrait) {
+            const pUrl = await fetchAuthorPortraitUrl(a.name);
+            const pImg = await loadCorsImage(pUrl);
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(150, y + 85, 54, 0, Math.PI * 2);
+            ctx.clip();
+            if (pImg) {
+              ctx.drawImage(pImg, 96, y + 31, 108, 108);
+            } else {
+              ctx.fillStyle = '#3F3A34';
+              ctx.fillRect(96, y + 31, 108, 108);
+              const initials = a.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
+              ctx.fillStyle = '#F7F5F0';
+              ctx.textAlign = 'center';
+              ctx.font = '700 36px Inter, sans-serif';
+              ctx.fillText(initials, 150, y + 98);
+            }
+            ctx.restore();
+          }
+
+          ctx.fillStyle = p.text;
+          ctx.textAlign = 'left';
+          ctx.font = '700 34px Newsreader, Georgia, serif';
+          ctx.fillText(a.name, 228, y + 76, 360);
+          const meta = [
+            showCount ? `${a.count} ${a.count === 1 ? 'book' : 'books'}` : '',
+            showBest ? `Best #${a.bestRank}` : '',
+          ].filter(Boolean).join(' · ');
+          ctx.fillStyle = p.muted;
+          ctx.font = '500 22px Inter, sans-serif';
+          ctx.fillText(meta, 228, y + 118);
+
+          const thumbs = a.books.slice(0, 3);
+          for (let j = 0; j < thumbs.length; j++) {
+            const bx = W - 190 - j * 102;
+            const img = await loadCorsImage(thumbs[j].coverUrl);
+            if (img) ctx.drawImage(img, bx, y + 25, 84, 120);
+            else drawWrappedFallbackCover(ctx, thumbs[j], bx, y + 25, 84, 120);
+          }
+        }
+        $id('wrapped-status').textContent = `Top Authors${reverse ? ' (reverse reveal)' : ''}`;
+        return;
+      }
+
+      // Book Review Highlight (1–5 books)
+      ctx.fillText('Book Review Highlight', W / 2, 148);
+      const count = Number($id('wrapped-highlight-count')?.value || 1);
+      let selected = Array.from({ length: count }).map((_, i) => findBook($id(`wrapped-slot-${i}`)?.value)).filter(Boolean);
+      if (!selected.length && books[0]) selected = [books[0]];
+      if (reverse) selected.reverse();
+      const showThoughtsOnCanvas = Boolean($id('wrapped-opt-thoughts')?.checked);
+
+      if (selected.length === 1) {
+        const b = selected[0];
+        const img = await loadCorsImage(b.coverUrl);
+        if (img) ctx.drawImage(img, (W - 420) / 2, 210, 420, 630);
+        else drawWrappedFallbackCover(ctx, b, (W - 420) / 2, 210, 420, 630);
+        ctx.fillStyle = p.text;
+        ctx.textAlign = 'center';
+        ctx.font = '700 46px Newsreader, Georgia, serif';
+        ctx.fillText(b.title, W / 2, 900, W - 160);
+        ctx.fillStyle = p.muted;
+        ctx.font = '500 28px Inter, sans-serif';
+        ctx.fillText(`${b.author}${b.rating ? ` · ${Number(b.rating).toFixed(2)} ★` : ''}`, W / 2, 948, W - 160);
+        if (showThoughtsOnCanvas && stripHtmlToText(b.thoughts)) {
+          drawRichTextOnCanvas(ctx, b.thoughts, 110, 1020, W - 220, 34, 48, Math.floor((H - 1080) / 48), p.text, 'left');
+        }
+      } else {
+        const cardH = Math.min(260, (H - 240) / selected.length);
+        for (let i = 0; i < selected.length; i++) {
+          const b = selected[i];
+          const y = 205 + i * (cardH + 18);
+          ctx.fillStyle = p.card;
+          drawRoundRect(ctx, 70, y, W - 140, cardH, 20);
+          ctx.fill();
+          const img = await loadCorsImage(b.coverUrl);
+          if (img) ctx.drawImage(img, 96, y + 20, 120, cardH - 40);
+          else drawWrappedFallbackCover(ctx, b, 96, y + 20, 120, cardH - 40);
+          ctx.fillStyle = p.text;
+          ctx.textAlign = 'left';
+          ctx.font = '700 32px Newsreader, Georgia, serif';
+          ctx.fillText(b.title, 240, y + 60, W - 340);
+          ctx.fillStyle = p.muted;
+          ctx.font = '500 22px Inter, sans-serif';
+          ctx.fillText(`${b.author}${b.rating ? ` · ${Number(b.rating).toFixed(2)} ★` : ''}`, 240, y + 96, W - 340);
+          if (showThoughtsOnCanvas && stripHtmlToText(b.thoughts)) {
+            drawRichTextOnCanvas(ctx, b.thoughts, 240, y + 138, W - 340, 24, 34, Math.max(1, Math.floor((cardH - 150) / 34)), p.text, 'left');
+          }
+        }
+      }
+      $id('wrapped-status').textContent = 'Book Review Highlight ready (ellipsis applied if clipped).';
+    }
+
+    function downloadWrappedPng() {
+      const a = document.createElement('a');
+      a.download = `my-book-ranking-${wrappedMode}-${wrappedAspect.replace(':', 'x')}.png`;
+      a.href = $id('wrapped-canvas').toDataURL('image/png');
+      a.click();
+    }
+
+    async function exportWrappedVideo() {
+      const canvas = $id('wrapped-canvas');
+      if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+        showToast('Video export is not supported in this browser');
+        return;
+      }
+      const btn = $id('btn-export-video');
+      btn.disabled = true;
+      btn.textContent = 'Recording…';
+      const stream = canvas.captureStream(30);
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      const chunks = [];
+      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `my-book-ranking-${wrappedMode}-${wrappedAspect.replace(':', 'x')}.webm`;
+        a.click();
+        btn.disabled = false;
+        btn.textContent = 'Export 8s Video (.webm)';
+        showToast('Video exported!');
+      };
+      recorder.start();
+      const steps = 16;
+      for (let i = 1; i <= steps; i++) {
+        await renderWrappedCanvas(i / steps);
+        await new Promise(r => setTimeout(r, 350));
+      }
+      await new Promise(r => setTimeout(r, 1200));
+      recorder.stop();
+    }
+
+    document.addEventListener('click', closeMenus);
+    loadState();
+    switchView(state.view || 'lists');
+  </script>
+</body>
+</html>
