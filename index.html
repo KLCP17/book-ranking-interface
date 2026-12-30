@@ -2046,6 +2046,12 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
             Exports a crisp <strong class="text-ink">1080×1920 PNG</strong> sized perfectly for Instagram Stories, TikTok photo mode, or sharing in group chats. Covers use aspect-ratio safe framing so nothing gets squished.
           </div>
 
+          <div class="flex items-center gap-3 px-3 py-2 rounded-xl bg-paper border border-line text-xs">
+            <label for="wrapped-video-seconds" class="font-semibold text-ink">Video length</label>
+            <input id="wrapped-video-seconds" type="number" min="5" max="180" step="1" oninput="document.getElementById('wrapped-video-auto').checked = false; updateWrappedVideoButtonLabel()" class="w-20 px-2 py-1 rounded-lg bg-surface border border-line">
+            <span class="text-inkMuted">seconds</span>
+            <label class="ml-auto inline-flex items-center gap-2"><input id="wrapped-video-auto" type="checkbox" checked onchange="updateWrappedVideoButtonLabel()"> Auto (reading time)</label>
+          </div>
           <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
             <button type="button" id="btn-download-wrapped-png" onclick="downloadWrappedPng()" class="flex-1 py-3 px-4 rounded-xl bg-accent hover:bg-accent/90 text-white text-sm font-semibold shadow-sm transition">
               Download 1080×1920 PNG
@@ -3788,6 +3794,28 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       return 15000;
     }
 
+    // Auto length gives time to read every review on screen (about 200 words a minute).
+    function getChosenVideoMs(baseMs) {
+      let autoMs = baseMs;
+      if (wrappedMode === 'book' && document.getElementById('wrapped-opt-thoughts')?.checked !== false) {
+        syncHighlightBookIds();
+        const words = wrappedHighlightBookIds.reduce((total, id) => {
+          const book = getActiveList().books.find(b => b.id === id);
+          const box = document.createElement('div');
+          box.innerHTML = String(book?.thoughts || '').replace(/<\/(div|p|li|blockquote)>|<br\s*\/?>/gi, ' $&');
+          return total + box.textContent.split(/\s+/).filter(Boolean).length;
+        }, 0);
+        autoMs = Math.min(180000, Math.max(baseMs, baseMs / 2 + words * 300));
+      }
+      const input = document.getElementById('wrapped-video-seconds');
+      if (!input) return autoMs;
+      if (document.getElementById('wrapped-video-auto').checked) {
+        input.value = Math.ceil(autoMs / 1000);
+        return input.value * 1000;
+      }
+      return Math.max(5, Math.min(180, Number(input.value) || autoMs / 1000)) * 1000;
+    }
+
     function updateWrappedVideoButtonLabel() {
       const btn = document.getElementById('btn-export-wrapped-video');
       if (!btn || btn.disabled) return;
@@ -3796,7 +3824,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       if (wrappedMode === 'collage') itemCount = getWrappedTargetCount(books.length);
       if (wrappedMode === 'authors') itemCount = Math.min(7, new Set(books.map(b => buildAuthorNames(books)(b.author)).filter(Boolean)).size);
       if (wrappedMode === 'book') itemCount = wrappedHighlightCount;
-      const secs = Math.round(getWrappedVideoDurationMs(itemCount) / 1000);
+      const secs = Math.round(getChosenVideoMs(getWrappedVideoDurationMs(itemCount)) / 1000);
       btn.textContent = `Export Video (${secs}s)`;
     }
 
@@ -4683,7 +4711,16 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       const blocks = [];
       let current = null;
       const close = () => { current = null; };
+      const blank = () => blocks.push({ runs: [], blank: true, indent: 0, quote: false, prefix: '', list: false });
       function walk(node, style, ctx) {
+        if (node.nodeType === 3 && /\n[ \t\r]*\n/.test(node.textContent) && node.textContent.trim()) {
+          // Typed or pasted blank lines that are stored as plain newlines.
+          node.textContent.split('\n').forEach(part => {
+            if (part.trim()) { walk(document.createTextNode(part), style, ctx); close(); }
+            else blank();
+          });
+          return;
+        }
         if (node.nodeType === 3) {
           if (!current && !node.textContent.trim()) return;
           if (!current) { current = { runs: [], ...ctx, prefix: ctx.marker || '' }; ctx.marker = ''; blocks.push(current); }
@@ -4692,7 +4729,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         }
         if (node.nodeType !== 1) return;
         const tag = node.tagName, css = node.style;
-        if (tag === 'BR') return close();
+        // A line break with no text before it on the line is a blank line.
+        if (tag === 'BR') { if (!current) blank(); return close(); }
         const st = { ...style };
         if (tag === 'B' || tag === 'STRONG' || /bold|[6-9]00/.test(css.fontWeight)) st.b = true;
         if (tag === 'I' || tag === 'EM' || css.fontStyle === 'italic') st.i = true;
@@ -4716,6 +4754,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         if (isBlock) close();
       }
       root.childNodes.forEach(c => walk(c, {}, { indent: 0, quote: false, marker: '', list: false }));
+      while (blocks[0]?.blank) blocks.shift();
+      while (blocks[blocks.length - 1]?.blank) blocks.pop();
       return blocks;
     }
     function reviewFont(run, size) { return `${run.i ? 'italic ' : ''}${run.b ? 700 : 400} ${size}px Inter, system-ui, sans-serif`; }
@@ -4741,7 +4781,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
             parts.push({ ...run, text, w }); width += w;
           });
         });
-        if (parts.length) push();
+        if (parts.length || block.blank) push();
       });
       const lineH = Math.round(size * 1.4);
       return { lines, plain, size, lineH, height: lines.length * lineH };
@@ -4813,6 +4853,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         canvas.width = buffer.width;
         canvas.height = buffer.height;
         canvas.getContext('2d').drawImage(buffer, 0, 0);
+        updateWrappedVideoButtonLabel();
       })();
       return latestWrappedRender;
     }
@@ -5011,7 +5052,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           : wrappedMode === 'authors'
             ? Math.min(7, new Set(books.map(b => buildAuthorNames(books)(b.author)).filter(Boolean)).size)
             : wrappedHighlightCount;
-        const durationMs = getWrappedVideoDurationMs(durationItemCount);
+        const baseMs = getWrappedVideoDurationMs(durationItemCount);
+        const durationMs = getChosenVideoMs(baseMs);
+        const animationMs = Math.min(baseMs, durationMs); // extra time holds the finished frame
         const durationSec = Math.round(durationMs / 1000);
         const palette = WRAPPED_THEMES[wrappedTheme] || WRAPPED_THEMES.midnight;
         const headline = (document.getElementById('wrapped-title-input')?.value || `${lst.name} Wrapped`).trim();
@@ -5179,7 +5222,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         await new Promise(resolve => {
           function step(now) {
             const elapsed = now - startTime;
-            const progress = Math.min(1, elapsed / durationMs);
+            const progress = Math.min(1, elapsed / animationMs);
             drawFrameFn(progress);
             if (elapsed < durationMs) {
               requestAnimationFrame(step);
