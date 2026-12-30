@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&amp;display=swap" rel="stylesheet">
   <script>
-    tailwind.config = {
+    if (window.tailwind) tailwind.config = {
       theme: {
         extend: {
           colors: {
@@ -35,6 +35,7 @@
       color: #1C1B18;
       -webkit-font-smoothing: antialiased;
     }
+    .book-drop-highlight { outline: 3px dashed #9A442A !important; outline-offset: -3px; }
     .book-cover-frame {
       aspect-ratio: 2 / 3;
       background: linear-gradient(145deg, #EAE5DC 0%, #DDD6C9 100%);
@@ -191,7 +192,7 @@
     <!-- View 2: Ranked List -->
     <section id="view-list" class="space-y-3">
       <div id="ranked-list-container" class="space-y-3">
-            <article class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
+            <article draggable="true" data-drag-book="${escapeHtml(book.id)}" data-drag-view="list" ondragstart="beginNativeDrag(event, '${escapeHtml(book.id)}', 'list')" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
               <div class="flex flex-col items-center gap-1 pt-1 shrink-0 w-9">
                 <span class="font-serif text-lg font-semibold text-ink">#1</span>
                 <button onclick="moveBook('book_0tnqq73', -1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move up">↑</button>
@@ -1307,7 +1308,7 @@
         <button onclick="openAddTierModal()" class="px-3.5 py-2 rounded-xl bg-accent hover:bg-accent/90 text-white text-sm font-medium transition">+ Add Tier</button>
       </div>
       <div id="tier-board-container" class="space-y-3">
-            <div class="bg-surface border border-line rounded-2xl overflow-hidden flex flex-col sm:flex-row">
+            <div data-drop-tier="${escapeHtml(tier.id)}" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="bg-surface border border-line rounded-2xl overflow-hidden flex flex-col sm:flex-row">
               <div class="sm:w-56 p-4 text-white flex flex-col justify-between gap-2 shrink-0" style="background:#8C3B2B">
                 <div class="flex items-center justify-between gap-2">
                   <span contenteditable="true" onblur="updateTierMeta('S', 'label', this.textContent)" class="font-serif text-2xl font-bold px-1.5 py-0.5 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">S</span>
@@ -1315,7 +1316,7 @@
                 </div>
                 <p contenteditable="true" onblur="updateTierMeta('S', 'description', this.textContent)" class="text-xs text-white/90 px-1.5 py-1 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">Unforgettable masterpieces</p>
               </div>
-              <div class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
+              <div data-drop-tier="${escapeHtml(tier.id)}" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
                 
                   <div class="w-24 space-y-1">
                     
@@ -2001,7 +2002,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
               <label data-detail-modes="authors" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-author-best-rank" type="checkbox" checked="" onchange="onWrappedDetailToggle('authorBestRank', this.checked)"> Author Best Rank</label>
               <label data-detail-modes="authors" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-author-count" type="checkbox" checked="" onchange="onWrappedDetailToggle('authorCount', this.checked)"> Author Book Count</label>
               <label data-detail-modes="authors" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-author-books" type="checkbox" checked="" onchange="onWrappedDetailToggle('authorBooks', this.checked)"> Author Book Covers</label>
-              <label data-detail-modes="book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-book-rank" type="checkbox" checked onchange="onWrappedDetailToggle('bookRank', this.checked)"> Rank Badge (#1, #2)</label>
+              <label data-detail-modes="book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-book-rank" type="checkbox" checked onchange="onWrappedDetailToggle('bookRank',this.checked)"> Rank Badge (#1, #2)</label>
               <label data-detail-modes="book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-thoughts" type="checkbox" checked="" onchange="onWrappedDetailToggle('thoughts', this.checked)"> Book Thoughts</label>
               <label data-detail-modes="collage,authors,book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer col-span-2"><input id="wrapped-opt-music" type="checkbox" checked="" onchange="onWrappedDetailToggle('music', this.checked)"> Include Background Music (Video Export)</label>
             </div>
@@ -2414,9 +2415,10 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           ].filter(Boolean).join('');
 
           return `
-            <article class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
+            <article draggable="true" data-drag-book="${escapeHtml(book.id)}" data-drag-view="list" ondragstart="beginNativeDrag(event,'${escapeHtml(book.id)}','list')" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
               <div class="flex flex-col items-center gap-1 pt-1 shrink-0 w-9">
-                <input type="number" min="1" max="${getActiveList().books.length}" step="1" value="${rank}" aria-label="Rank for ${escapeHtml(book.title)}" title="Type a rank and press Enter or click away" onchange="setBookRank('${escapeHtml(book.id)}', this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" class="w-12 px-1 py-1 text-center font-serif text-lg font-semibold text-accent bg-paper border border-line rounded-lg focus:outline-none focus:ring-2 focus:ring-accent/30" />
+                <input type="number" min="1" max="${lst.books.length}" value="${rank}" step="1" onchange="setBookRank('${escapeHtml(book.id)}',this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" aria-label="Rank for ${escapeHtml(book.title)}" class="w-12 px-1 py-1 text-center font-serif text-lg font-semibold text-accent bg-paper border border-line rounded-lg" />
+                <span class="text-xs text-inkMuted cursor-grab" style="touch-action:none" onpointerdown="startTouchBookDrag(event,'${escapeHtml(book.id)}','list')" title="Drag to reorder">⠿ Drag</span>
                 <button onclick="moveBook('${escapeHtml(book.id)}', -1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move up">↑</button>
                 <button onclick="moveBook('${escapeHtml(book.id)}', 1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move down">↓</button>
               </div>
@@ -2479,23 +2481,86 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
 
     function setBookRank(bookId, input) {
       const lst = getActiveList();
-      const current = lst.books.findIndex(b => b.id === bookId);
-      if (current < 0) return;
-      const text = input.value.trim();
-      const rank = Number(text);
-      if (!/^[0-9]+$/.test(text) || !Number.isSafeInteger(rank) || rank < 1 || rank > lst.books.length) {
-        input.setCustomValidity(`Enter a rank from 1 to ${lst.books.length}.`);
-        input.reportValidity();
-        return;
+      const old = lst.books.findIndex(b => b.id === bookId);
+      const value = input.value.trim(), rank = Number(value);
+      if (!/^[0-9]+$/.test(value) || !Number.isSafeInteger(rank) || rank < 1 || rank > lst.books.length) {
+        input.setCustomValidity(`Enter a rank between 1 and ${lst.books.length}`);
+        input.reportValidity(); return;
       }
       input.setCustomValidity('');
-      if (rank !== current + 1) {
-        const [book] = lst.books.splice(current, 1);
-        lst.books.splice(rank - 1, 0, book);
-        saveState();
-      }
-      setSortMode('rank');
+      if (old !== rank - 1) repositionBook(bookId, 'list', null, null, rank - 1);
+    }
+    let activeBookDrag = null;
+    function beginNativeDrag(event, id, view) {
+      if (event.target.closest('input,select,button,[contenteditable]')) { event.preventDefault(); return; }
+      activeBookDrag = { id, view };
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+    }
+    function allowBookDrop(event) {
+      if (!activeBookDrag) return;
+      event.preventDefault(); event.dataTransfer.dropEffect = 'move';
+    }
+    function dropNativeBook(event) {
+      if (!activeBookDrag) return;
+      event.preventDefault(); event.stopPropagation();
+      const { id, view } = activeBookDrag;
+      activeBookDrag = null;
+      const el = event.target;
+      const card = el.closest('[data-drag-book]');
+      const tier = el.closest('[data-drop-tier]');
+      if (view === 'list' && !card) return;
+      if (view === 'tier' && !tier) return;
+      repositionBook(id, view, card?.dataset.dragBook, tier?.dataset.dropTier);
+    }
+    function repositionBook(id, view, targetId, tierId, absoluteIndex = null) {
+      const lst = getActiveList();
+      const from = lst.books.findIndex(b => b.id === id);
+      if (from < 0 || (view === 'tier' && !lst.tiers.some(t => t.id === tierId))) return;
+      const [book] = lst.books.splice(from, 1);
+      if (view === 'tier') book.tier = tierId;
+      let index = absoluteIndex === null ? lst.books.findIndex(b => b.id === targetId) : absoluteIndex;
+      if (absoluteIndex === null && from < lst.books.findIndex(b => b.id === targetId) + 1) index++; 
+      
+      if (index < 0) index = lst.books.length;
+      lst.books.splice(Math.max(0, index), 0, book);
+      saveState();
+      if (view === 'list') setSortMode('rank');
       renderAll();
+    }
+    let touchDrag = null;
+    function startTouchBookDrag(event, id, view) {
+      if (event.pointerType === 'mouse') return;
+      event.preventDefault();
+      touchDrag = { id, view, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
+      window.addEventListener('pointermove', moveTouchBookDrag);
+      window.addEventListener('pointerup', endTouchBookDrag);
+      window.addEventListener('pointercancel', clearTouchBookDrag);
+    }
+    function moveTouchBookDrag(event) {
+      if (!touchDrag || event.pointerId !== touchDrag.pointerId) return;
+      document.querySelectorAll('.book-drop-highlight').forEach(el => el.classList.remove('book-drop-highlight'));
+      const el = document.elementFromPoint(event.clientX,event.clientY);
+      const target = touchDrag.view === 'list' ? el?.closest('[data-drag-view="list"]') : el?.closest('[data-drop-tier]');
+      if (target) target.classList.add('book-drop-highlight');
+    }
+    function clearTouchBookDrag() {
+      touchDrag = null;
+      document.querySelectorAll('.book-drop-highlight').forEach(el => el.classList.remove('book-drop-highlight'));
+      window.removeEventListener('pointermove',moveTouchBookDrag);
+      window.removeEventListener('pointerup',endTouchBookDrag);
+      window.removeEventListener('pointercancel',clearTouchBookDrag);
+    }
+    function endTouchBookDrag(event) {
+      if (!touchDrag || event.pointerId !== touchDrag.pointerId) return;
+      const {id,view,startX,startY} = touchDrag;
+      const el = document.elementFromPoint(event.clientX,event.clientY);
+      const card = el?.closest('[data-drag-book]');
+      const tier = el?.closest('[data-drop-tier]');
+      clearTouchBookDrag();
+      if (Math.hypot(event.clientX-startX,event.clientY-startY) < 10) return;
+      if (view === 'list' && card) repositionBook(id,view,card.dataset.dragBook,null);
+      if (view === 'tier' && tier) repositionBook(id,view,card?.dataset.dragBook,tier.dataset.dropTier);
     }
 
     function moveBook(bookId, delta) {
@@ -2535,9 +2600,10 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
                 </div>
                 <p contenteditable="true" onblur="updateTierMeta('${escapeHtml(tier.id)}', 'description', this.textContent)" class="text-xs text-white/90 px-1.5 py-1 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">${escapeHtml(tier.description || '')}</p>
               </div>
-              <div class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
+              <div data-drop-tier="${escapeHtml(tier.id)}" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
                 ${booksInTier.length ? booksInTier.map(b => `
-                  <div class="w-24 space-y-1">
+                  <div draggable="true" data-drag-book="${escapeHtml(b.id)}" data-drag-view="tier" ondragstart="beginNativeDrag(event,'${escapeHtml(b.id)}','tier')" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="w-24 space-y-1 cursor-grab">
+                    <div draggable="true" style="touch-action:none" onpointerdown="startTouchBookDrag(event,'${escapeHtml(b.id)}','tier')" class="text-xs text-center bg-paper border border-line rounded">⠿ Drag</div>
                     ${renderCoverThumbnail(b, 'w-full')}
                     <p class="text-[11px] font-medium leading-tight line-clamp-2">${escapeHtml(b.title)}</p>
                     <select onchange="setBookTier('${escapeHtml(b.id)}', this.value)" class="w-full text-[10px] rounded border border-line bg-paper px-1 py-0.5">
@@ -4126,21 +4192,13 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     }
 
     function drawReviewRankBadge(ctx, book, x, y, palette, rankMap) {
-      const rank = rankMap?.[book.id];
-      if (!rank) return;
-      ctx.save();
-      ctx.font = '700 25px Inter, system-ui, sans-serif';
-      const text = `#${rank}`;
-      const width = Math.max(64, ctx.measureText(text).width + 32);
-      ctx.fillStyle = palette.accent;
-      drawRoundRect(ctx, x - width, y, width, 46, 14);
-      ctx.fill();
-      ctx.fillStyle = palette.bgTop;
-      ctx.textAlign = 'center';
-      ctx.fillText(text, x - width / 2, y + 31);
+      const rank = rankMap?.[book.id]; if (!rank) return;
+      ctx.save(); ctx.font = '700 25px Inter, system-ui, sans-serif';
+      const label = `#${rank}`, w = Math.max(64,ctx.measureText(label).width + 32);
+      ctx.fillStyle = palette.accent; drawRoundRect(ctx,x-w,y,w,46,14); ctx.fill();
+      ctx.fillStyle = palette.bgTop; ctx.textAlign = 'center'; ctx.fillText(label,x-w/2,y+31);
       ctx.restore();
     }
-
     function drawWrappedSingleBookFrameSync(ctx, W, H, assets, progress) {
       const { palette, headline, books, heroImgs, optThoughts, optBookRank, rankMap } = assets;
       const easeOutCubic = t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
@@ -4191,8 +4249,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         if (heroImg) drawImageCover(ctx, heroImg, cx, cy, cw, ch);
         else drawWrappedFallbackCover(ctx, book, cx, cy, cw, ch, palette);
         ctx.restore();
-        if (optBookRank) drawReviewRankBadge(ctx, book, cx + cw - 12, cy + 12, palette, rankMap);
 
+        if (optBookRank) drawReviewRankBadge(ctx,book,cx+cw-12,cy+12,palette,rankMap);
         const metaY = cy + ch + (isShort ? 68 : 85);
         ctx.save();
         ctx.globalAlpha = pMeta;
@@ -4255,7 +4313,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           else drawWrappedFallbackCover(ctx, book, cx, cy, cw, ch, palette);
           ctx.restore();
 
-          if (optBookRank) drawReviewRankBadge(ctx, book, cardX + cardW - 16, y + 12, palette, rankMap);
+          if (optBookRank) drawReviewRankBadge(ctx,book,cardX+cardW-16,y+12,palette,rankMap);
           const tx = cx + cw + 24;
           const maxTw = cardX + cardW - pad - tx;
           ctx.textAlign = 'left';
@@ -4421,7 +4479,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           const imgUrl = (hasPhoto && !optCoverArt) ? bk.userPhotos[0] : bk.coverUrl;
           return loadBookCoverImageWithFallback(bk, imgUrl);
         }));
-        drawWrappedSingleBookFrameSync(ctx, W, H, { palette, headline, books: selectedBooks, heroImgs, optThoughts, optBookRank: document.getElementById('wrapped-opt-book-rank')?.checked !== false, rankMap: Object.fromEntries(lst.books.map((b, i) => [b.id, i + 1])) }, progress);
+        drawWrappedSingleBookFrameSync(ctx, W, H, { palette, headline, books: selectedBooks, heroImgs, optThoughts, optBookRank: document.getElementById('wrapped-opt-book-rank')?.checked !== false, rankMap: Object.fromEntries(lst.books.map((b,i) => [b.id,i+1])) }, progress);
         if (statusEl) statusEl.textContent = `Book Review Highlight ready (${selectedBooks.length} book${selectedBooks.length === 1 ? '' : 's'} · ${W} × ${H} PNG).`;
         return;
       }
@@ -4588,7 +4646,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
             const imgUrl = (hasPhoto && !optCoverArt) ? bk.userPhotos[0] : bk.coverUrl;
             return loadBookCoverImageWithFallback(bk, imgUrl);
           }));
-          const assets = { palette, headline, books: selectedBooks, heroImgs, optThoughts, optBookRank: document.getElementById('wrapped-opt-book-rank')?.checked !== false, rankMap: Object.fromEntries(lst.books.map((b, i) => [b.id, i + 1])) };
+          const assets = { palette, headline, books: selectedBooks, heroImgs, optThoughts, optBookRank: document.getElementById('wrapped-opt-book-rank')?.checked !== false, rankMap: Object.fromEntries(lst.books.map((b,i) => [b.id,i+1])) };
           drawFrameFn = p => drawWrappedSingleBookFrameSync(ctx, W, H, assets, p);
         } else {
           const statsItems = [];
