@@ -36,6 +36,10 @@
       -webkit-font-smoothing: antialiased;
     }
     .book-drop-target { outline: 3px dashed #9A442A !important; outline-offset: -3px; }
+    .list-cover-preview { display:grid; grid-template-columns:repeat(auto-fill,minmax(47px,1fr)); gap:7px; align-content:start; max-height:260px; overflow-y:auto; padding:10px; border:1px solid #E4DFD5; border-radius:14px; background:#F7F5F0; }
+    .list-cover-tile { position:relative; aspect-ratio:2/3; border-radius:7px; overflow:hidden; background:#EAE5DC; border:1px solid #DDD6C9; }
+    .list-cover-tile img { width:100%; height:100%; object-fit:cover; }
+    .list-cover-rank { position:absolute; top:3px; left:3px; background:rgba(28,27,24,.83); color:#fff; border-radius:4px; padding:1px 4px; font-size:9px; font-weight:600; line-height:1.4; }
     .book-cover-frame {
       aspect-ratio: 2 / 3;
       background: linear-gradient(145deg, #EAE5DC 0%, #DDD6C9 100%);
@@ -2381,6 +2385,15 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
                   ${isCurrent ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accentSoft text-accent">Active</span>' : ''}
                 </div>
                 <p class="text-sm text-inkMuted mt-1">${lst.books.length} books · ${lst.tiers.length} tiers</p>
+              </div>
+              <div class="list-cover-preview" aria-label="Book covers in ${escapeHtml(lst.name)}">
+                ${(lst.books || []).length ? lst.books.map((book, index) => {
+                  const fallback = `https://placehold.co/160x240/EAE5DC/5C574F?text=${encodeURIComponent((book.title || 'Book').slice(0, 16))}`;
+                  return `<div class="list-cover-tile" title="#${index + 1} ${escapeHtml(book.title || 'Untitled')}">
+                    <img loading="lazy" src="${escapeHtml(book.coverUrl || fallback)}" alt="${escapeHtml(book.title || 'Book')} cover" onerror="this.onerror=null;this.src='${fallback}'" />
+                    <span class="list-cover-rank">${index + 1}</span>
+                  </div>`;
+                }).join('') : '<p class="text-xs text-inkMuted">No books yet. Add a book to see its cover here.</p>'}
               </div>
               <button onclick="switchActiveList('${escapeHtml(lst.id)}'); switchView('list');" class="w-full py-2 rounded-xl bg-paper hover:bg-surfaceMuted border border-line text-sm font-medium transition">Open List</button>
             </article>
