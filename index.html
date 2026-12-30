@@ -1930,6 +1930,11 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
               <button type="button" data-wrapped-theme="midnight" onclick="setWrappedTheme('midnight')" class="px-3 py-2.5 rounded-xl border border-accent bg-ink text-white text-xs font-semibold transition">Midnight</button>
               <button type="button" data-wrapped-theme="paper" onclick="setWrappedTheme('paper')" class="px-3 py-2.5 rounded-xl border border-line bg-paper text-ink text-xs font-semibold transition">Editorial</button>
               <button type="button" data-wrapped-theme="sunset" onclick="setWrappedTheme('sunset')" class="px-3 py-2.5 rounded-xl border border-line bg-[#8C3B2B] text-white text-xs font-semibold transition">Sunset</button>
+              <button type="button" data-wrapped-theme="forest" onclick="setWrappedTheme('forest')" style="background:#24412F;color:#F3F6EE" class="px-3 py-2.5 rounded-xl border border-line text-xs font-semibold transition">Forest</button>
+              <button type="button" data-wrapped-theme="ocean" onclick="setWrappedTheme('ocean')" style="background:#173B57;color:#F1F7FB" class="px-3 py-2.5 rounded-xl border border-line text-xs font-semibold transition">Ocean</button>
+              <button type="button" data-wrapped-theme="plum" onclick="setWrappedTheme('plum')" style="background:#46264F;color:#FBF3FA" class="px-3 py-2.5 rounded-xl border border-line text-xs font-semibold transition">Plum</button>
+              <button type="button" data-wrapped-theme="blush" onclick="setWrappedTheme('blush')" style="background:#FCEDEA;color:#3A2026" class="px-3 py-2.5 rounded-xl border border-line text-xs font-semibold transition">Blush</button>
+              <button type="button" data-wrapped-theme="mono" onclick="setWrappedTheme('mono')" style="background:#FFFFFF;color:#111111" class="px-3 py-2.5 rounded-xl border border-line text-xs font-semibold transition">Mono</button>
             </div>
           </div>
 
@@ -2006,6 +2011,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           <div class="space-y-2">
             <span class="block text-xs font-semibold uppercase tracking-wider text-inkMuted">Details to Include</span>
             <div class="grid grid-cols-2 gap-2 text-xs">
+              <label data-detail-modes="book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-author-face" type="checkbox" checked onchange="onWrappedDetailToggle()"> Author Photo</label>
+              <div class="col-span-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line"><label class="inline-flex items-center gap-2"><input id="wrapped-opt-footer" type="checkbox" checked onchange="saveFooterSettings()"> Footer</label><input id="wrapped-footer-text" type="text" maxlength="60" placeholder="My Book Ranking · 2026" onchange="saveFooterSettings()" class="flex-1 min-w-0 px-2 py-1 rounded bg-surface border border-line"></div>
               <label data-detail-modes="collage,book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-cover-art" type="checkbox" checked="" onchange="onWrappedDetailToggle('coverArt', this.checked)"> Cover Art</label>
               <label data-detail-modes="collage,book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-user-photos" type="checkbox" checked="" onchange="onWrappedDetailToggle('userPhotos', this.checked)"> My Reading Photos</label>
               <label data-detail-modes="collage" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-stats" type="checkbox" checked="" onchange="onWrappedDetailToggle('stats', this.checked)"> Books &amp; Avg Rating</label>
@@ -2386,7 +2393,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       const avg = books.length
         ? (books.reduce((sum, b) => sum + (Number(b.rating) || 0), 0) / books.length).toFixed(2)
         : '0.00';
-      const authors = new Set(books.map(b => b.author.trim().toLowerCase())).size;
+      const authors = new Set(books.map(b => buildAuthorNames(books)(b.author))).size;
       const genres = new Set(books.map(b => (b.genre || '').trim()).filter(Boolean)).size;
 
       document.getElementById('stats-row').innerHTML = `
@@ -3376,7 +3383,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     async function fetchAuthorPortraitUrl(authorName) {
       if (!authorName) return null;
       const key = authorName.trim().toLowerCase();
-      const uploaded = state.authorPhotos?.[key];
+      const uploaded = state.authorPhotos?.[key] || Object.entries(state.authorPhotos || {}).find(([k]) => sameAuthor(k, key))?.[1];
       if (uploaded) return uploaded;
       if (key in authorPortraitCache) return authorPortraitCache[key];
       // Co-authored books use the first author; "R.F." becomes "R. F."
@@ -3552,7 +3559,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       ctx.fillStyle = palette.text;
       ctx.textAlign = 'center';
       ctx.font = '600 28px Newsreader, Georgia, serif';
-      ctx.fillText('My Book Ranking · 2026', W / 2, H - 56);
+      ctx.fillText(getFooterText(), W / 2, H - 56, W - 120);
       ctx.restore();
     }
 
@@ -3780,7 +3787,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       const books = getActiveList().books || [];
       let itemCount = books.length;
       if (wrappedMode === 'collage') itemCount = getWrappedTargetCount(books.length);
-      if (wrappedMode === 'authors') itemCount = Math.min(7, new Set(books.map(b => b.author).filter(Boolean)).size);
+      if (wrappedMode === 'authors') itemCount = Math.min(7, new Set(books.map(b => buildAuthorNames(books)(b.author)).filter(Boolean)).size);
       if (wrappedMode === 'book') itemCount = wrappedHighlightCount;
       const secs = Math.round(getWrappedVideoDurationMs(itemCount) / 1000);
       btn.textContent = `Export Video (${secs}s)`;
@@ -3866,6 +3873,11 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     }
 
     const WRAPPED_THEMES = {
+      forest: { bgTop: '#24412F', bgBottom: '#0F1F16', text: '#F3F6EE', muted: '#B9C7B4', accent: '#C9D88A', card: 'rgba(255,255,255,0.08)', cardBorder: 'rgba(255,255,255,0.18)' },
+      ocean: { bgTop: '#173B57', bgBottom: '#08182A', text: '#F1F7FB', muted: '#AFC6D8', accent: '#6FD0D0', card: 'rgba(255,255,255,0.08)', cardBorder: 'rgba(255,255,255,0.18)' },
+      plum: { bgTop: '#46264F', bgBottom: '#1D0E24', text: '#FBF3FA', muted: '#D3B8D3', accent: '#F0A6CA', card: 'rgba(255,255,255,0.08)', cardBorder: 'rgba(255,255,255,0.18)' },
+      blush: { bgTop: '#FCEDEA', bgBottom: '#F3D5D2', text: '#3A2026', muted: '#7C5A61', accent: '#A8405A', card: 'rgba(255,255,255,0.75)', cardBorder: 'rgba(0,0,0,0.12)' },
+      mono: { bgTop: '#FFFFFF', bgBottom: '#EDEDED', text: '#111111', muted: '#555555', accent: '#111111', card: 'rgba(255,255,255,0.75)', cardBorder: 'rgba(0,0,0,0.12)' },
       midnight: {
         bgTop: '#1C1917',
         bgBottom: '#0F0D0C',
@@ -3901,6 +3913,52 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         ? document.getElementById('wrapped-book-select')?.value
         : document.getElementById('wrapped-photo-target-book')?.value;
       return (lst.books || []).find(b => b.id === targetId) || lst.books?.[0] || null;
+    }
+
+    async function loadWrappedArt(book, optCover, optPhoto) {
+      const photoUrl = optPhoto ? book.userPhotos?.[0] : null;
+      let mode = book.wrappedDisplayMode || 'cover';
+      if (!photoUrl) mode = 'cover';
+      else if (!optCover) mode = 'photo';
+      const photo = mode === 'cover' ? null : await loadCorsImage(photoUrl);
+      if (mode === 'photo' && photo) return photo;
+      const cover = await loadBookCoverImageWithFallback(book, book.coverUrl);
+      if (!photo) return cover;
+      // Both: your photo fills the frame, with the cover inset in the corner.
+      const c = document.createElement('canvas');
+      c.width = 600; c.height = 900;
+      const g = c.getContext('2d');
+      drawImageCover(g, photo, 0, 0, 600, 900);
+      g.fillStyle = '#FFFFFF';
+      g.fillRect(292, 462, 292, 422);
+      if (cover) drawImageCover(g, cover, 300, 470, 276, 406);
+      else drawWrappedFallbackCover(g, book, 300, 470, 276, 406, WRAPPED_THEMES[wrappedTheme]);
+      return c;
+    }
+    async function loadAuthorFaces(books) {
+      if (document.getElementById('wrapped-opt-author-face')?.checked === false) return null;
+      return Promise.all(books.map(async b => loadCorsImage(await fetchAuthorPortraitUrl(b.author))));
+    }
+    function drawAuthorFace(ctx, img, name, x, y, size, palette) {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2); ctx.clip();
+      if (img) drawImageCover(ctx, img, x, y, size, size);
+      else {
+        ctx.fillStyle = palette.accent; ctx.fillRect(x, y, size, size);
+        ctx.fillStyle = palette.bgBottom; ctx.textAlign = 'center';
+        ctx.font = `700 ${Math.round(size * 0.4)}px Inter, system-ui, sans-serif`;
+        ctx.fillText(String(name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join(''), x + size / 2, y + size * 0.64);
+      }
+      ctx.restore();
+    }
+    function getFooterText() {
+      if (document.getElementById('wrapped-opt-footer')?.checked === false) return '';
+      return document.getElementById('wrapped-footer-text')?.value.trim() || 'My Book Ranking · 2026';
+    }
+    function saveFooterSettings() {
+      state.footerOn = document.getElementById('wrapped-opt-footer').checked;
+      state.footerText = document.getElementById('wrapped-footer-text').value;
+      saveState(); renderWrappedCanvas();
     }
 
     function renderWrappedPhotosStrip() {
@@ -4441,7 +4499,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       ctx.fillStyle = palette.text;
       ctx.textAlign = 'center';
       ctx.font = '600 28px Newsreader, Georgia, serif';
-      ctx.fillText('My Book Ranking · 2026', W / 2, 1848);
+      ctx.fillText(getFooterText(), W / 2, 1848, W - 120);
       ctx.restore();
     }
 
@@ -4454,7 +4512,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       ctx.restore();
     }
     function drawWrappedSingleBookFrameSync(ctx, W, H, assets, progress) {
-      const { palette, headline, books, heroImgs, optThoughts, optBookRank, rankMap } = assets;
+      const { palette, headline, books, heroImgs, faces, optThoughts, optBookRank, rankMap } = assets;
       const easeOutCubic = t => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
       const isShort = H <= 1500;
 
@@ -4487,7 +4545,13 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         const pMeta = easeOutCubic((progress - 0.26) / 0.22);
         const pNotes = easeOutCubic((progress - 0.44) / 0.22);
 
-        const cw = isShort ? 380 : 520;
+        const review = optThoughts ? (stripHtmlToText(book.thoughts) ? book.thoughts : 'One of my standout reads of 2026.') : '';
+        const noteGap = isShort ? 156 : 210;
+        const roomFor = w => H - (isShort ? 120 : 140) - ((isShort ? 196 : 270) + Math.round(w * 1.5) + (isShort ? 68 : 85) + noteGap - 24);
+        let cw = isShort ? 380 : 520;
+        const minCw = isShort ? 220 : 300;
+        while (review && cw > minCw && !fitReview(ctx, review, W - 160, roomFor(cw), isShort ? 26 : 30, 22).fits) cw -= 20;
+        const noteFit = review ? fitReview(ctx, review, W - 160, roomFor(cw), isShort ? 26 : 30, 14) : null;
         const ch = Math.round(cw * 1.5);
         const cx = (W - cw) / 2;
         const cy = isShort ? 196 : 270;
@@ -4514,7 +4578,12 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         ctx.fillText(book.title, W / 2, metaY, W - 120);
         ctx.fillStyle = palette.muted;
         ctx.font = `500 ${isShort ? 26 : 32}px Inter, system-ui, sans-serif`;
-        ctx.fillText(`${book.author}${book.pubDate ? ` · ${book.pubDate}` : ''}`, W / 2, metaY + (isShort ? 44 : 55), W - 120);
+        const byline = `${book.author}${book.pubDate ? ` · ${book.pubDate}` : ''}`;
+        const bylineY = metaY + (isShort ? 44 : 55);
+        const face = faces ? (isShort ? 40 : 50) : 0;
+        const bylineW = Math.min(ctx.measureText(byline).width, W - 200);
+        ctx.fillText(byline, W / 2 + (face ? (face + 14) / 2 : 0), bylineY, W - 200);
+        if (face) drawAuthorFace(ctx, faces[0], book.author, W / 2 - (bylineW + face + 14) / 2, bylineY - face * 0.72, face, palette);
         ctx.fillStyle = palette.accent;
         ctx.font = `700 ${isShort ? 28 : 36}px Inter, system-ui, sans-serif`;
         ctx.fillText([showWrappedStars() ? `${formatStars(book.rating)} ★` : '', book.genre].filter(Boolean).join(' · '), W / 2, metaY + (isShort ? 92 : 120));
@@ -4523,11 +4592,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         if (optThoughts) {
           ctx.save();
           ctx.globalAlpha = pNotes;
-          const notes = stripHtmlToText(book.thoughts) || 'One of my standout reads of 2026.';
           ctx.fillStyle = palette.text;
           ctx.textAlign = 'center';
-          ctx.font = `400 ${isShort ? 26 : 30}px Newsreader, Georgia, serif`;
-          drawWrappedText(ctx, `“${notes}”`, W / 2, metaY + (isShort ? 156 : 210), W - 160, isShort ? 38 : 44, isShort ? 5 : 6);
+          drawReview(ctx, noteFit, W / 2, metaY + noteGap, W - 160, roomFor(cw));
           ctx.restore();
         }
       } else {
@@ -4557,7 +4624,15 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
 
           const pad = Math.min(20, Math.round(cardH * 0.09));
           const ch = Math.max(60, cardH - pad * 2);
-          const cw = Math.round(ch * (2 / 3));
+          const titleSize = Math.max(22, Math.min(36, Math.round(cardH * 0.16)));
+          const metaSize = Math.max(16, Math.min(22, Math.round(cardH * 0.095)));
+          const notes = optThoughts && stripHtmlToText(book.thoughts) ? book.thoughts : '';
+          const noteTop = titleSize + metaSize + (document.getElementById('wrapped-opt-author-face')?.checked === false ? 26 : 34);
+          const roomH = ch - noteTop - 4;
+          const widthFor = w => cardW - pad * 2 - w - 24;
+          let cw = Math.round(ch * (2 / 3));
+          const minCw = Math.max(96, Math.round(cw * 0.55));
+          while (notes && cw > minCw && !fitReview(ctx, notes, widthFor(cw), roomH, 22, 17).fits) cw -= 12;
           const cx = cardX + pad;
           const cy = y + pad;
           ctx.save();
@@ -4572,25 +4647,18 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           const maxTw = cardX + cardW - pad - tx;
           ctx.textAlign = 'left';
           ctx.fillStyle = palette.text;
-          const titleSize = Math.max(22, Math.min(36, Math.round(cardH * 0.16)));
           ctx.font = `700 ${titleSize}px Newsreader, Georgia, serif`;
           ctx.fillText(book.title, tx, cy + titleSize + 2, maxTw);
 
-          const metaSize = Math.max(16, Math.min(22, Math.round(cardH * 0.095)));
           ctx.fillStyle = palette.muted;
           ctx.font = `500 ${metaSize}px Inter, system-ui, sans-serif`;
-          ctx.fillText(`${book.author}${showWrappedStars() ? ` · ${formatStars(book.rating)} ★` : ''}`, tx, cy + titleSize + metaSize + 12, maxTw);
+          ctx.fillText(`${book.author}${showWrappedStars() ? ` · ${formatStars(book.rating)} ★` : ''}`, tx + (faces ? metaSize * 1.6 + 8 : 0), cy + titleSize + metaSize + 12, maxTw - (faces ? metaSize * 1.6 + 8 : 0));
+          if (faces) drawAuthorFace(ctx, faces[i], book.author, tx, cy + titleSize + metaSize + 12 - metaSize * 1.15, metaSize * 1.6, palette);
 
-          if (optThoughts) {
-            const notes = stripHtmlToText(book.thoughts);
-            if (notes) {
-              const noteSize = Math.max(15, Math.min(21, Math.round(cardH * 0.09)));
-              const lineH = Math.round(noteSize * 1.35);
-              const maxLines = Math.max(1, Math.floor((cy + ch - (cy + titleSize + metaSize + 30)) / lineH));
-              ctx.fillStyle = palette.text;
-              ctx.font = `400 ${noteSize}px Newsreader, Georgia, serif`;
-              drawWrappedText(ctx, `“${notes}”`, tx, cy + titleSize + metaSize + noteSize + 26, maxTw, lineH, maxLines);
-            }
+          if (notes) {
+            const fit = fitReview(ctx, notes, maxTw, roomH, 24, 12);
+            ctx.fillStyle = palette.text;
+            drawReview(ctx, fit, tx, cy + noteTop + fit.size, maxTw, roomH);
           }
           ctx.restore();
         });
@@ -4601,7 +4669,111 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       ctx.fillStyle = palette.text;
       ctx.textAlign = 'center';
       ctx.font = '600 28px Newsreader, Georgia, serif';
-      ctx.fillText('My Book Ranking · 2026', W / 2, H - 56);
+      ctx.fillText(getFooterText(), W / 2, H - 56, W - 120);
+      ctx.restore();
+    }
+
+    // Turn the editor's HTML into paragraphs of styled text runs.
+    function reviewBlocks(html) {
+      const root = document.createElement('div');
+      root.innerHTML = String(html || '');
+      const blocks = [];
+      let current = null;
+      const close = () => { current = null; };
+      function walk(node, style, ctx) {
+        if (node.nodeType === 3) {
+          if (!current && !node.textContent.trim()) return;
+          if (!current) { current = { runs: [], ...ctx, prefix: ctx.marker || '' }; ctx.marker = ''; blocks.push(current); }
+          current.runs.push({ text: node.textContent, ...style });
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        const tag = node.tagName, css = node.style;
+        if (tag === 'BR') return close();
+        const st = { ...style };
+        if (tag === 'B' || tag === 'STRONG' || /bold|[6-9]00/.test(css.fontWeight)) st.b = true;
+        if (tag === 'I' || tag === 'EM' || css.fontStyle === 'italic') st.i = true;
+        if (tag === 'U' || css.textDecorationLine.includes('underline')) st.u = true;
+        if (/^(S|STRIKE|DEL)$/.test(tag) || css.textDecorationLine.includes('line-through')) st.s = true;
+        if (tag === 'UL' || tag === 'OL') {
+          close();
+          let n = 0;
+          node.childNodes.forEach(c => {
+            const item = c.tagName === 'LI';
+            walk(c, st, { indent: ctx.indent + (item ? 0 : 1), quote: ctx.quote, marker: item ? (tag === 'OL' ? `${++n}.` : '•') : '', list: true });
+          });
+          return close();
+        }
+        const isBlock = /^(DIV|P|LI|BLOCKQUOTE|H[1-6])$/.test(tag);
+        // Indent buttons also create blockquotes; only a real quote gets the quote style.
+        const quote = tag === 'BLOCKQUOTE' && !css.margin && !css.marginLeft;
+        const next = tag === 'BLOCKQUOTE' ? { ...ctx, indent: ctx.indent + 1, quote: ctx.quote || quote } : ctx;
+        if (isBlock) close();
+        node.childNodes.forEach(c => walk(c, st, next));
+        if (isBlock) close();
+      }
+      root.childNodes.forEach(c => walk(c, {}, { indent: 0, quote: false, marker: '', list: false }));
+      return blocks;
+    }
+    function reviewFont(run, size) { return `${run.i ? 'italic ' : ''}${run.b ? 700 : 400} ${size}px Inter, system-ui, sans-serif`; }
+    // Break a review into lines at a given Inter size, keeping its formatting.
+    function layoutReview(ctx, html, maxWidth, size) {
+      const blocks = reviewBlocks(html);
+      const plain = !blocks.some(b => b.list || b.indent);
+      const lines = [];
+      blocks.forEach(block => {
+        const indent = block.indent * size * 1.2 + (block.list ? size * 1.4 : 0);
+        let parts = [], width = 0, first = true, space = null;
+        const push = () => { lines.push({ parts, width, indent, prefix: first ? block.prefix : '', quote: block.quote }); parts = []; width = 0; first = false; };
+        block.runs.forEach(raw => {
+          const run = block.quote ? { ...raw, i: true } : raw;
+          ctx.font = reviewFont(run, size);
+          run.text.split(/(\s+)/).filter(Boolean).forEach(text => {
+            if (/^\s+$/.test(text)) { space = { ...run, text: ' ', w: ctx.measureText(' ').width }; return; }
+            const w = ctx.measureText(text).width;
+            const gap = space && parts.length ? space.w : 0;
+            if (parts.length && space && width + gap + w > maxWidth - indent) { push(); space = null; }
+            else if (gap) { parts.push(space); width += gap; }
+            space = null;
+            parts.push({ ...run, text, w }); width += w;
+          });
+        });
+        if (parts.length) push();
+      });
+      const lineH = Math.round(size * 1.4);
+      return { lines, plain, size, lineH, height: lines.length * lineH };
+    }
+    // Largest size between maxSize and minSize at which the whole review fits.
+    function fitReview(ctx, html, maxWidth, maxHeight, maxSize, minSize) {
+      for (let size = maxSize; size >= minSize; size--) {
+        const fit = layoutReview(ctx, html, maxWidth, size);
+        if (fit.height <= maxHeight) return { ...fit, fits: true };
+      }
+      return { ...layoutReview(ctx, html, maxWidth, minSize), fits: false };
+    }
+    function drawReview(ctx, fit, x, y, maxWidth, maxHeight) {
+      const centred = ctx.textAlign === 'center';
+      const room = Math.max(1, Math.floor(maxHeight / fit.lineH));
+      const cut = fit.lines.length > room;
+      ctx.save();
+      ctx.textAlign = 'left';
+      fit.lines.slice(0, room).forEach((line, n) => {
+        const ly = y + n * fit.lineH;
+        // Lists and quotes read from a left edge; plain text keeps its alignment.
+        const left = centred ? (fit.plain ? x - line.width / 2 : x - maxWidth / 2) : x;
+        let lx = left + line.indent;
+        if (line.quote) ctx.fillRect(lx - fit.size * 0.7, ly - fit.size, 3, fit.lineH);
+        if (line.prefix) { ctx.font = reviewFont({}, fit.size); ctx.fillText(line.prefix, lx - fit.size * 1.3, ly); }
+        line.parts.forEach(part => {
+          ctx.font = reviewFont(part, fit.size);
+          ctx.fillText(part.text, lx, ly);
+          const thick = Math.max(1, fit.size / 14);
+          if (part.u) ctx.fillRect(lx, ly + fit.size * 0.15, part.w, thick);
+          if (part.s) ctx.fillRect(lx, ly - fit.size * 0.3, part.w, thick);
+          lx += part.w;
+        });
+        if (cut && n === room - 1) ctx.fillText('…', lx, ly);
+      });
       ctx.restore();
     }
 
@@ -4626,6 +4798,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     }
 
     async function renderWrappedCanvas(progress = 1) {
+      try { await Promise.all([400, 700].map(w => document.fonts.load(`${w} 24px Inter`))); } catch (_) {}
       const canvas = document.getElementById('wrapped-canvas');
       const statusEl = document.getElementById('wrapped-status');
       if (!canvas) return;
@@ -4673,17 +4846,19 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       const totalWords = totalPages * 275;
       const genreCounts = {};
       const authorMap = {};
+      const authorName = buildAuthorNames(books);
       books.forEach((b, idx) => {
+        const who = authorName(b.author);
         if (b.genre) genreCounts[b.genre] = (genreCounts[b.genre] || 0) + 1;
         if (b.author) {
-          if (!authorMap[b.author]) {
-            authorMap[b.author] = { name: b.author, count: 0, ratingSum: 0, bestRank: idx + 1, rankSum: 0, books: [] };
+          if (!authorMap[who]) {
+            authorMap[who] = { name: who, count: 0, ratingSum: 0, bestRank: idx + 1, rankSum: 0, books: [] };
           }
-          authorMap[b.author].count += 1;
-          authorMap[b.author].ratingSum += Number(b.rating) || 0;
-          authorMap[b.author].bestRank = Math.min(authorMap[b.author].bestRank, idx + 1);
-          authorMap[b.author].rankSum += idx + 1;
-          authorMap[b.author].books.push(b);
+          authorMap[who].count += 1;
+          authorMap[who].ratingSum += Number(b.rating) || 0;
+          authorMap[who].bestRank = Math.min(authorMap[who].bestRank, idx + 1);
+          authorMap[who].rankSum += idx + 1;
+          authorMap[who].books.push(b);
         }
       });
       const topGenre = Object.entries(genreCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Eclectic';
@@ -4728,12 +4903,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           .filter(Boolean);
         if (!selectedBooks.length && books[0]) selectedBooks.push(books[0]);
         if (!selectedBooks.length) return;
-        const heroImgs = await Promise.all(selectedBooks.map(bk => {
-          const hasPhoto = optUserPhotos && Array.isArray(bk.userPhotos) && bk.userPhotos.length > 0;
-          const imgUrl = (hasPhoto && !optCoverArt) ? bk.userPhotos[0] : bk.coverUrl;
-          return loadBookCoverImageWithFallback(bk, imgUrl);
-        }));
-        drawWrappedSingleBookFrameSync(ctx, W, H, { palette, headline, books: selectedBooks, heroImgs, optThoughts, optBookRank: document.getElementById('wrapped-opt-book-rank')?.checked !== false, rankMap: Object.fromEntries(lst.books.map((b,i) => [b.id,i+1])) }, progress);
+        const heroImgs = await Promise.all(selectedBooks.map(bk => loadWrappedArt(bk, document.getElementById('wrapped-opt-cover-art')?.checked !== false, optUserPhotos)));
+        const faces = await loadAuthorFaces(selectedBooks);
+        drawWrappedSingleBookFrameSync(ctx, W, H, { palette, headline, books: selectedBooks, heroImgs, faces, optThoughts, optBookRank: document.getElementById('wrapped-opt-book-rank')?.checked !== false, rankMap: Object.fromEntries(lst.books.map((b,i) => [b.id,i+1])) }, progress);
         if (statusEl) statusEl.textContent = `Book Review Highlight ready (${selectedBooks.length} book${selectedBooks.length === 1 ? '' : 's'} · ${W} × ${H} PNG).`;
         return;
       }
@@ -4756,7 +4928,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           : b.coverUrl;
         return { book: b, url };
       });
-      const loadedImages = await Promise.all(tiles.map(t => loadBookCoverImageWithFallback(t.book, t.url)));
+      const loadedImages = await Promise.all(tiles.map(t => loadWrappedArt(t.book, optCoverArt, optUserPhotos)));
       const gridTop = (statsItems.length ? 448 : 268) + (optPages ? 44 : 0);
       const gridBottom = H - 205;
       const gridLeft = 56;
@@ -4818,7 +4990,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         const durationItemCount = wrappedMode === 'collage'
           ? getWrappedTargetCount(books.length)
           : wrappedMode === 'authors'
-            ? Math.min(7, new Set(books.map(b => b.author).filter(Boolean)).size)
+            ? Math.min(7, new Set(books.map(b => buildAuthorNames(books)(b.author)).filter(Boolean)).size)
             : wrappedHighlightCount;
         const durationMs = getWrappedVideoDurationMs(durationItemCount);
         const durationSec = Math.round(durationMs / 1000);
@@ -4844,17 +5016,19 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         const totalWords = totalPages * 275;
         const genreCounts = {};
         const authorMap = {};
+        const authorName = buildAuthorNames(books);
         books.forEach((b, idx) => {
+          const who = authorName(b.author);
           if (b.genre) genreCounts[b.genre] = (genreCounts[b.genre] || 0) + 1;
           if (b.author) {
-            if (!authorMap[b.author]) {
-              authorMap[b.author] = { name: b.author, count: 0, ratingSum: 0, bestRank: idx + 1, rankSum: 0, books: [] };
+            if (!authorMap[who]) {
+              authorMap[who] = { name: who, count: 0, ratingSum: 0, bestRank: idx + 1, rankSum: 0, books: [] };
             }
-            authorMap[b.author].count += 1;
-            authorMap[b.author].ratingSum += Number(b.rating) || 0;
-            authorMap[b.author].bestRank = Math.min(authorMap[b.author].bestRank, idx + 1);
-            authorMap[b.author].rankSum += idx + 1;
-            authorMap[b.author].books.push(b);
+            authorMap[who].count += 1;
+            authorMap[who].ratingSum += Number(b.rating) || 0;
+            authorMap[who].bestRank = Math.min(authorMap[who].bestRank, idx + 1);
+            authorMap[who].rankSum += idx + 1;
+            authorMap[who].books.push(b);
           }
         });
         const topGenre = Object.entries(genreCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Eclectic';
@@ -4895,12 +5069,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
             .map(id => books.find(b => b.id === id))
             .filter(Boolean);
           if (!selectedBooks.length && books[0]) selectedBooks.push(books[0]);
-          const heroImgs = await Promise.all(selectedBooks.map(bk => {
-            const hasPhoto = optUserPhotos && Array.isArray(bk.userPhotos) && bk.userPhotos.length > 0;
-            const imgUrl = (hasPhoto && !optCoverArt) ? bk.userPhotos[0] : bk.coverUrl;
-            return loadBookCoverImageWithFallback(bk, imgUrl);
-          }));
-          const assets = { palette, headline, books: selectedBooks, heroImgs, optThoughts, optBookRank: document.getElementById('wrapped-opt-book-rank')?.checked !== false, rankMap: Object.fromEntries(lst.books.map((b,i) => [b.id,i+1])) };
+          const heroImgs = await Promise.all(selectedBooks.map(bk => loadWrappedArt(bk, document.getElementById('wrapped-opt-cover-art')?.checked !== false, optUserPhotos)));
+          const faces = await loadAuthorFaces(selectedBooks);
+          const assets = { palette, headline, books: selectedBooks, heroImgs, faces, optThoughts, optBookRank: document.getElementById('wrapped-opt-book-rank')?.checked !== false, rankMap: Object.fromEntries(lst.books.map((b,i) => [b.id,i+1])) };
           drawFrameFn = p => drawWrappedSingleBookFrameSync(ctx, W, H, assets, p);
         } else {
           const statsItems = [];
@@ -4921,7 +5092,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
             return { book: b, url };
           });
 
-          const loadedImages = await Promise.all(tiles.map(t => loadBookCoverImageWithFallback(t.book, t.url)));
+          const loadedImages = await Promise.all(tiles.map(t => loadWrappedArt(t.book, optCoverArt, optUserPhotos)));
           const gridTop = (statsItems.length ? 448 : 268) + (optPages ? 44 : 0);
           const gridBottom = H - 205;
           const gridLeft = 56;
@@ -5034,7 +5205,28 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       return (tmp.textContent || tmp.innerText || '').trim();
     }
 
+    // Treat small spelling differences (accents, dots, spacing, one wrong letter) as one author.
+    const plainAuthor = n => String(n || '').normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    function sameAuthor(a, b) {
+      const x = plainAuthor(a), y = plainAuthor(b);
+      if (x === y) return true;
+      if (Math.min(x.length, y.length) < 12 || Math.abs(x.length - y.length) > 1) return false;
+      let i = 0;
+      while (x[i] === y[i]) i++;
+      const skipX = x.length >= y.length ? 1 : 0, skipY = y.length >= x.length ? 1 : 0;
+      return x.slice(i + skipX) === y.slice(i + skipY);
+    }
+    function buildAuthorNames(books) {
+      const counts = {};
+      books.forEach(b => { if (b.author) counts[b.author.trim()] = (counts[b.author.trim()] || 0) + 1; });
+      // Show the most used spelling; on a tie, the longer one.
+      const ordered = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || b.length - a.length);
+      return name => (name ? ordered.find(n => sameAuthor(n, name)) || name.trim() : '');
+    }
+
     function renderAll() {
+      const footerInput = document.getElementById('wrapped-footer-text');
+      if (footerInput) { footerInput.value = state.footerText || ''; document.getElementById('wrapped-opt-footer').checked = state.footerOn !== false; }
       const starBtn = document.getElementById('menu-toggle-stars');
       if (starBtn) starBtn.textContent = state.hideRatings ? 'Show Star Scores' : 'Hide Star Scores';
       renderListSwitcherUI();
