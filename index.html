@@ -35,7 +35,7 @@
       color: #1C1B18;
       -webkit-font-smoothing: antialiased;
     }
-    .book-drop-highlight { outline: 3px dashed #9A442A !important; outline-offset: -3px; }
+    .book-drop-target { outline: 3px dashed #9A442A !important; outline-offset: -3px; }
     .book-cover-frame {
       aspect-ratio: 2 / 3;
       background: linear-gradient(145deg, #EAE5DC 0%, #DDD6C9 100%);
@@ -192,7 +192,7 @@
     <!-- View 2: Ranked List -->
     <section id="view-list" class="space-y-3">
       <div id="ranked-list-container" class="space-y-3">
-            <article draggable="true" data-drag-book="${escapeHtml(book.id)}" data-drag-view="list" ondragstart="beginNativeDrag(event, '${escapeHtml(book.id)}', 'list')" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
+            <article class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
               <div class="flex flex-col items-center gap-1 pt-1 shrink-0 w-9">
                 <span class="font-serif text-lg font-semibold text-ink">#1</span>
                 <button onclick="moveBook('book_0tnqq73', -1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move up">↑</button>
@@ -1305,10 +1305,12 @@
           <h2 class="font-serif text-xl font-semibold text-ink">Tier Board</h2>
           <p class="text-xs sm:text-sm text-inkMuted">Click any tier letter or description to edit inline. Add custom tiers anytime.</p>
         </div>
-        <button onclick="openAddTierModal()" class="px-3.5 py-2 rounded-xl bg-accent hover:bg-accent/90 text-white text-sm font-medium transition">+ Add Tier</button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="autoAssignTiers()" class="px-3.5 py-2 rounded-xl bg-ink text-white text-sm font-medium" title="Distribute books evenly across tiers using Ranked List order">Automatically Assign</button>
+        <button onclick="openAddTierModal()" class="px-3.5 py-2 rounded-xl bg-accent hover:bg-accent/90 text-white text-sm font-medium transition">+ Add Tier</button></div>
       </div>
       <div id="tier-board-container" class="space-y-3">
-            <div data-drop-tier="${escapeHtml(tier.id)}" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="bg-surface border border-line rounded-2xl overflow-hidden flex flex-col sm:flex-row">
+            <div class="bg-surface border border-line rounded-2xl overflow-hidden flex flex-col sm:flex-row">
               <div class="sm:w-56 p-4 text-white flex flex-col justify-between gap-2 shrink-0" style="background:#8C3B2B">
                 <div class="flex items-center justify-between gap-2">
                   <span contenteditable="true" onblur="updateTierMeta('S', 'label', this.textContent)" class="font-serif text-2xl font-bold px-1.5 py-0.5 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">S</span>
@@ -1316,7 +1318,7 @@
                 </div>
                 <p contenteditable="true" onblur="updateTierMeta('S', 'description', this.textContent)" class="text-xs text-white/90 px-1.5 py-1 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">Unforgettable masterpieces</p>
               </div>
-              <div data-drop-tier="${escapeHtml(tier.id)}" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
+              <div class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
                 
                   <div class="w-24 space-y-1">
                     
@@ -2415,10 +2417,10 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           ].filter(Boolean).join('');
 
           return `
-            <article draggable="true" data-drag-book="${escapeHtml(book.id)}" data-drag-view="list" ondragstart="beginNativeDrag(event,'${escapeHtml(book.id)}','list')" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
+            <article data-rank-book="${escapeHtml(book.id)}" class="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex gap-3.5 sm:gap-5 items-start">
               <div class="flex flex-col items-center gap-1 pt-1 shrink-0 w-9">
-                <input type="number" min="1" max="${lst.books.length}" value="${rank}" step="1" onchange="setBookRank('${escapeHtml(book.id)}',this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" aria-label="Rank for ${escapeHtml(book.title)}" class="w-12 px-1 py-1 text-center font-serif text-lg font-semibold text-accent bg-paper border border-line rounded-lg" />
-                <span class="text-xs text-inkMuted cursor-grab" style="touch-action:none" onpointerdown="startTouchBookDrag(event,'${escapeHtml(book.id)}','list')" title="Drag to reorder">⠿ Drag</span>
+                <input type="number" min="1" max="${lst.books.length}" step="1" value="${rank}" onchange="setBookRank('${escapeHtml(book.id)}',this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" aria-label="Rank for ${escapeHtml(book.title)}" class="w-12 px-1 py-1 text-center font-serif text-lg font-semibold text-accent bg-paper border border-line rounded-lg" />
+                <button type="button" data-rank-handle="${escapeHtml(book.id)}" onpointerdown="startRankDrag(event,'${escapeHtml(book.id)}')" style="touch-action:none" class="w-12 py-1 rounded bg-paper border border-line text-xs text-inkMuted cursor-grab" title="Hold and drag to reorder" aria-label="Drag ${escapeHtml(book.title)} to another rank">⠿ Drag</button>
                 <button onclick="moveBook('${escapeHtml(book.id)}', -1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move up">↑</button>
                 <button onclick="moveBook('${escapeHtml(book.id)}', 1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move down">↓</button>
               </div>
@@ -2479,88 +2481,91 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       saveState();
     }
 
-    function setBookRank(bookId, input) {
+    function setBookRank(id, input) {
       const lst = getActiveList();
-      const old = lst.books.findIndex(b => b.id === bookId);
       const value = input.value.trim(), rank = Number(value);
       if (!/^[0-9]+$/.test(value) || !Number.isSafeInteger(rank) || rank < 1 || rank > lst.books.length) {
         input.setCustomValidity(`Enter a rank between 1 and ${lst.books.length}`);
         input.reportValidity(); return;
       }
       input.setCustomValidity('');
-      if (old !== rank - 1) repositionBook(bookId, 'list', null, null, rank - 1);
+      moveBookToIndex(id, rank - 1);
     }
-    let activeBookDrag = null;
-    function beginNativeDrag(event, id, view) {
-      if (event.target.closest('input,select,button,[contenteditable]')) { event.preventDefault(); return; }
-      activeBookDrag = { id, view };
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', id);
-    }
-    function allowBookDrop(event) {
-      if (!activeBookDrag) return;
-      event.preventDefault(); event.dataTransfer.dropEffect = 'move';
-    }
-    function dropNativeBook(event) {
-      if (!activeBookDrag) return;
-      event.preventDefault(); event.stopPropagation();
-      const { id, view } = activeBookDrag;
-      activeBookDrag = null;
-      const el = event.target;
-      const card = el.closest('[data-drag-book]');
-      const tier = el.closest('[data-drop-tier]');
-      if (view === 'list' && !card) return;
-      if (view === 'tier' && !tier) return;
-      repositionBook(id, view, card?.dataset.dragBook, tier?.dataset.dropTier);
-    }
-    function repositionBook(id, view, targetId, tierId, absoluteIndex = null) {
-      const lst = getActiveList();
-      const from = lst.books.findIndex(b => b.id === id);
-      if (from < 0 || (view === 'tier' && !lst.tiers.some(t => t.id === tierId))) return;
+    function moveBookToIndex(id, index) {
+      const lst = getActiveList(), from = lst.books.findIndex(b => b.id === id);
+      if (from < 0 || index < 0 || index >= lst.books.length || from === index) return;
       const [book] = lst.books.splice(from, 1);
-      if (view === 'tier') book.tier = tierId;
-      let index = absoluteIndex === null ? lst.books.findIndex(b => b.id === targetId) : absoluteIndex;
-      if (absoluteIndex === null && from < lst.books.findIndex(b => b.id === targetId) + 1) index++; 
-      
-      if (index < 0) index = lst.books.length;
-      lst.books.splice(Math.max(0, index), 0, book);
-      saveState();
-      if (view === 'list') setSortMode('rank');
-      renderAll();
+      lst.books.splice(index, 0, book);
+      saveState(); setSortMode('rank'); renderAll();
     }
-    let touchDrag = null;
-    function startTouchBookDrag(event, id, view) {
-      if (event.pointerType === 'mouse') return;
+    function autoAssignTiers() {
+      const lst = getActiveList();
+      if (!lst.books.length || !lst.tiers.length) return;
+      if (!confirm(`Assign ${lst.books.length} books evenly across ${lst.tiers.length} tiers based on their Ranked List positions? This replaces current tier assignments.`)) return;
+      const count = lst.books.length, tiers = lst.tiers;
+      lst.books.forEach((book, index) => {
+        book.tier = tiers[Math.min(tiers.length - 1, Math.floor(index * tiers.length / count))].id;
+      });
+      saveState(); renderAll(); showToast('Tiers assigned from ranked order');
+    }
+    let currentDrag = null;
+    function startRankDrag(event,id) { beginBookPointerDrag(event,id,'rank'); }
+    function startTierDrag(event,id) { beginBookPointerDrag(event,id,'tier'); }
+    function beginBookPointerDrag(event,id,view) {
+      if (event.button !== 0 || currentDrag) return;
       event.preventDefault();
-      touchDrag = { id, view, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
-      window.addEventListener('pointermove', moveTouchBookDrag);
-      window.addEventListener('pointerup', endTouchBookDrag);
-      window.addEventListener('pointercancel', clearTouchBookDrag);
+      const handle = event.currentTarget;
+      currentDrag = {id,view,pointerId:event.pointerId,handle,x:event.clientX,y:event.clientY,target:null,moved:false};
+      handle.style.opacity = '0.5';
+      window.addEventListener('pointermove',updateBookPointerDrag);
+      window.addEventListener('pointerup',finishBookPointerDrag);
+      window.addEventListener('pointercancel',cancelBookPointerDrag);
     }
-    function moveTouchBookDrag(event) {
-      if (!touchDrag || event.pointerId !== touchDrag.pointerId) return;
-      document.querySelectorAll('.book-drop-highlight').forEach(el => el.classList.remove('book-drop-highlight'));
-      const el = document.elementFromPoint(event.clientX,event.clientY);
-      const target = touchDrag.view === 'list' ? el?.closest('[data-drag-view="list"]') : el?.closest('[data-drop-tier]');
-      if (target) target.classList.add('book-drop-highlight');
+    function updateBookPointerDrag(event) {
+      const d = currentDrag;
+      if (!d || event.pointerId !== d.pointerId) return;
+      if (Math.hypot(event.clientX-d.x,event.clientY-d.y) > 5) d.moved = true;
+      if (d.target) d.target.classList.remove('book-drop-target');
+      const under = document.elementFromPoint(event.clientX,event.clientY);
+      const target = d.view === 'rank' ? under?.closest('[data-rank-book]') : under?.closest('[data-tier-zone]');
+      d.target = target || null;
+      if (d.target) d.target.classList.add('book-drop-target');
+      if (event.clientY < 70) window.scrollBy(0,-12);
+      if (event.clientY > window.innerHeight - 70) window.scrollBy(0,12);
     }
-    function clearTouchBookDrag() {
-      touchDrag = null;
-      document.querySelectorAll('.book-drop-highlight').forEach(el => el.classList.remove('book-drop-highlight'));
-      window.removeEventListener('pointermove',moveTouchBookDrag);
-      window.removeEventListener('pointerup',endTouchBookDrag);
-      window.removeEventListener('pointercancel',clearTouchBookDrag);
+    function cancelBookPointerDrag() {
+      if (!currentDrag) return;
+      currentDrag.handle.style.opacity = '';
+      if (currentDrag.target) currentDrag.target.classList.remove('book-drop-target');
+      currentDrag = null;
+      window.removeEventListener('pointermove',updateBookPointerDrag);
+      window.removeEventListener('pointerup',finishBookPointerDrag);
+      window.removeEventListener('pointercancel',cancelBookPointerDrag);
     }
-    function endTouchBookDrag(event) {
-      if (!touchDrag || event.pointerId !== touchDrag.pointerId) return;
-      const {id,view,startX,startY} = touchDrag;
-      const el = document.elementFromPoint(event.clientX,event.clientY);
-      const card = el?.closest('[data-drag-book]');
-      const tier = el?.closest('[data-drop-tier]');
-      clearTouchBookDrag();
-      if (Math.hypot(event.clientX-startX,event.clientY-startY) < 10) return;
-      if (view === 'list' && card) repositionBook(id,view,card.dataset.dragBook,null);
-      if (view === 'tier' && tier) repositionBook(id,view,card?.dataset.dragBook,tier.dataset.dropTier);
+    function finishBookPointerDrag(event) {
+      const d = currentDrag;
+      if (!d || event.pointerId !== d.pointerId) return;
+      const under = document.elementFromPoint(event.clientX,event.clientY);
+      const target = d.view === 'rank' ? under?.closest('[data-rank-book]') : under?.closest('[data-tier-zone]');
+      cancelBookPointerDrag();
+      if (!d.moved || !target) return;
+      if (d.view === 'rank') {
+        const lst = getActiveList();
+        const to = lst.books.findIndex(b => b.id === target.dataset.rankBook);
+        if (to >= 0) moveBookToIndex(d.id,to);
+      } else {
+        const lst = getActiveList();
+        const book = lst.books.find(b => b.id === d.id);
+        const tierId = target.dataset.tierZone;
+        if (!book || !lst.tiers.some(t => t.id === tierId)) return;
+        book.tier = tierId;
+        const other = under?.closest('[data-tier-book]')?.dataset.tierBook;
+        const from = lst.books.findIndex(b => b.id === d.id);
+        const [moved] = lst.books.splice(from,1);
+        const to = lst.books.findIndex(b => b.id === other);
+        lst.books.splice(to < 0 ? lst.books.length : to,0,moved);
+        saveState(); renderAll();
+      }
     }
 
     function moveBook(bookId, delta) {
@@ -2592,7 +2597,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         .map(tier => {
           const booksInTier = lst.books.filter(b => (b.tier || 'B') === tier.id);
           return `
-            <div class="bg-surface border border-line rounded-2xl overflow-hidden flex flex-col sm:flex-row">
+            <div data-tier-zone="${escapeHtml(tier.id)}" class="bg-surface border border-line rounded-2xl overflow-hidden flex flex-col sm:flex-row">
               <div class="sm:w-56 p-4 text-white flex flex-col justify-between gap-2 shrink-0" style="background:${escapeHtml(tier.color || '#5C574F')}">
                 <div class="flex items-center justify-between gap-2">
                   <span contenteditable="true" onblur="updateTierMeta('${escapeHtml(tier.id)}', 'label', this.textContent)" class="font-serif text-2xl font-bold px-1.5 py-0.5 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">${escapeHtml(tier.label)}</span>
@@ -2600,10 +2605,10 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
                 </div>
                 <p contenteditable="true" onblur="updateTierMeta('${escapeHtml(tier.id)}', 'description', this.textContent)" class="text-xs text-white/90 px-1.5 py-1 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">${escapeHtml(tier.description || '')}</p>
               </div>
-              <div data-drop-tier="${escapeHtml(tier.id)}" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
+              <div class="p-4 flex-1 flex flex-wrap gap-3 items-start min-h-[112px]">
                 ${booksInTier.length ? booksInTier.map(b => `
-                  <div draggable="true" data-drag-book="${escapeHtml(b.id)}" data-drag-view="tier" ondragstart="beginNativeDrag(event,'${escapeHtml(b.id)}','tier')" ondragover="allowBookDrop(event)" ondrop="dropNativeBook(event)" class="w-24 space-y-1 cursor-grab">
-                    <div draggable="true" style="touch-action:none" onpointerdown="startTouchBookDrag(event,'${escapeHtml(b.id)}','tier')" class="text-xs text-center bg-paper border border-line rounded">⠿ Drag</div>
+                  <div data-tier-book="${escapeHtml(b.id)}" class="w-24 space-y-1">
+                    <button type="button" onpointerdown="startTierDrag(event,'${escapeHtml(b.id)}')" style="touch-action:none" class="w-full text-xs bg-paper border border-line rounded cursor-grab" aria-label="Drag ${escapeHtml(b.title)} to another tier">⠿ Drag</button>
                     ${renderCoverThumbnail(b, 'w-full')}
                     <p class="text-[11px] font-medium leading-tight line-clamp-2">${escapeHtml(b.title)}</p>
                     <select onchange="setBookTier('${escapeHtml(b.id)}', this.value)" class="w-full text-[10px] rounded border border-line bg-paper px-1 py-0.5">
