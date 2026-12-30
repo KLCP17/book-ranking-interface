@@ -1754,8 +1754,20 @@
         </div>
         <div class="relative">
           <label class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1">Author</label>
-          <input id="book-author-input" required="" oninput="handleAutocompleteInput('author', this.value)" onfocus="handleAutocompleteInput('author', this.value)" class="w-full px-3.5 py-2 rounded-xl bg-paper border border-line text-sm" placeholder="e.g., R.F. Kuang">
+          <input id="book-author-input" required="" onchange="pendingAuthorPhoto = undefined; refreshAuthorPhotoPreview()" oninput="handleAutocompleteInput('author', this.value)" onfocus="handleAutocompleteInput('author', this.value)" class="w-full px-3.5 py-2 rounded-xl bg-paper border border-line text-sm" placeholder="e.g., R.F. Kuang">
           <div id="author-autocomplete-results" class="hidden absolute left-0 right-0 mt-1 bg-surface border border-line rounded-xl shadow-xl max-h-56 overflow-y-auto z-50"></div>
+          <div class="flex items-center gap-3">
+            <img id="author-photo-preview" alt="Author photo" class="hidden w-14 h-14 rounded-full object-cover border border-line">
+            <div class="space-y-1">
+              <label class="inline-block px-3 py-2 rounded-xl bg-surfaceMuted text-xs font-medium text-ink cursor-pointer">Upload author photo<input type="file" accept="image/*" class="hidden" onchange="handleAuthorPhotoUpload(event)"></label>
+              <button type="button" onclick="removeAuthorPhoto()" class="px-2 py-2 text-xs text-accent">Remove my photo</button>
+              <p id="author-photo-note" class="text-[11px] text-inkMuted"></p>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <input id="author-photo-url" type="url" placeholder="Or paste an image link (https://…)" onkeydown="if (event.key === 'Enter') { event.preventDefault(); useAuthorPhotoLink(); }" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-paper border border-line text-xs">
+            <button type="button" onclick="useAuthorPhotoLink()" class="px-3 py-2 rounded-xl bg-surfaceMuted text-xs font-medium text-ink">Use link</button>
+          </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -2880,6 +2892,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       document.getElementById('autocomplete-results')?.classList.add('hidden');
       document.getElementById('author-autocomplete-results')?.classList.add('hidden');
       document.getElementById('book-modal').classList.remove('hidden');
+      pendingAuthorPhoto = undefined;
+      document.getElementById('author-photo-url').value = '';
+      refreshAuthorPhotoPreview();
     }
 
     function closeBookModal() {
@@ -2904,6 +2919,41 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         `)
         .join('');
     }
+
+    // Author photo edits are held here until the book is saved.
+    let pendingAuthorPhoto; // undefined = unchanged, '' = remove
+    async function refreshAuthorPhotoPreview() {
+      const name = document.getElementById('book-author-input').value.trim();
+      const img = document.getElementById('author-photo-preview');
+      const note = document.getElementById('author-photo-note');
+      const own = pendingAuthorPhoto ?? state.authorPhotos?.[name.toLowerCase()];
+      note.textContent = name ? 'Looking for a photo…' : '';
+      const url = own || (pendingAuthorPhoto === '' ? null : await fetchAuthorPortraitUrl(name));
+      if (document.getElementById('book-author-input').value.trim() !== name) return;
+      img.classList.toggle('hidden', !url);
+      if (url) img.src = url;
+      note.textContent = own ? 'Your photo (save the book to keep it)' : url ? 'Found online' : name ? 'No photo found. Upload one.' : '';
+    }
+    async function handleAuthorPhotoUpload(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      try { pendingAuthorPhoto = await resizeUploadedImage(file, 500); refreshAuthorPhotoPreview(); }
+      catch (_) { showToast('Could not read that image'); }
+    }
+    async function useAuthorPhotoLink() {
+      const input = document.getElementById('author-photo-url');
+      const url = input.value.trim();
+      if (!url) return;
+      // The wrapped export can only draw images whose site allows it, so test that now.
+      if (!/^https?:\/\//i.test(url) || !(await loadCorsImage(url))) {
+        return showToast('That link can’t be used. Try a direct image link, or upload the photo.');
+      }
+      pendingAuthorPhoto = url;
+      input.value = '';
+      refreshAuthorPhotoPreview();
+    }
+    function removeAuthorPhoto() { pendingAuthorPhoto = ''; refreshAuthorPhotoPreview(); }
 
     function resizeUploadedImage(file, maxDim = 960) {
       return new Promise(resolve => {
@@ -3048,6 +3098,12 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
 
       const genre = document.getElementById('book-genre-input').value.trim();
       const pubDate = document.getElementById('book-pubdate-input').value.trim();
+      if (pendingAuthorPhoto !== undefined) {
+        const authorKey = document.getElementById('book-author-input').value.trim().toLowerCase();
+        state.authorPhotos = state.authorPhotos || {};
+        if (pendingAuthorPhoto) state.authorPhotos[authorKey] = pendingAuthorPhoto;
+        else delete state.authorPhotos[authorKey];
+      }
       const rating = Math.round(Math.max(0, Math.min(5, Number(document.getElementById('book-rating-input').value) || 0)) * 4) / 4;
       const dateFinished = document.getElementById('book-date-input').value;
       const formats = Array.from(document.querySelectorAll('.book-format-cb:checked')).map(cb => cb.value);
@@ -3299,6 +3355,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     async function fetchAuthorPortraitUrl(authorName) {
       if (!authorName) return null;
       const key = authorName.trim().toLowerCase();
+      const uploaded = state.authorPhotos?.[key];
+      if (uploaded) return uploaded;
       if (key in authorPortraitCache) return authorPortraitCache[key];
       // Co-authored books use the first author; "R.F." becomes "R. F."
       const name = authorName.split(/\s*(?:&|,| and )\s*/)[0].replace(/\.(?=\S)/g, '. ').trim();
@@ -3309,13 +3367,28 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         return Object.values((await res.json()).query?.pages || {}).sort((x, y) => x.index - y.index);
       };
       const sources = [
+        async () => { // Wikipedia page summary for the exact name
+          const d = await (await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(name.replace(/ /g, '_'))}`)).json();
+          return writer.test(d.description || '') ? d.thumbnail?.source : null;
+        },
         async () => { // Wikipedia article for this writer
-          const pages = await query('en.wikipedia.org', `gsrsearch=${encodeURIComponent(name + ' writer')}&gsrlimit=5&prop=pageimages|description&piprop=thumbnail&pithumbsize=400`);
+          const pages = await query('en.wikipedia.org', `gsrsearch=${encodeURIComponent(name + ' writer')}&gsrlimit=5&prop=pageimages|description&piprop=thumbnail&pithumbsize=500`);
           return pages.find(p => plain(p.title.split(' (')[0]) === plain(name) && writer.test(p.description || ''))?.thumbnail?.source;
         },
         async () => { // Wikimedia Commons (freely licensed photos) with the full name in the file name
-          const pages = await query('commons.wikimedia.org', `gsrnamespace=6&gsrsearch=${encodeURIComponent(`"${name}"`)}&gsrlimit=10&prop=imageinfo&iiprop=url|mime&iiurlwidth=400`);
+          const pages = await query('commons.wikimedia.org', `gsrnamespace=6&gsrsearch=${encodeURIComponent(`"${name}"`)}&gsrlimit=10&prop=imageinfo&iiprop=url|mime&iiurlwidth=500`);
           return pages.find(p => plain(p.title).includes(plain(name)) && !/signature|cover|book|grave|plaque/i.test(p.title) && /jpeg|png/.test(p.imageinfo?.[0]?.mime))?.imageinfo[0].thumburl;
+        },
+        async () => { // Wikidata portrait (property P18)
+          const api = 'https://www.wikidata.org/w/api.php?format=json&origin=*';
+          const found = (await (await fetch(`${api}&action=wbsearchentities&language=en&type=item&limit=5&search=${encodeURIComponent(name)}`)).json()).search || [];
+          const hit = found.find(x => writer.test(x.description || ''));
+          if (!hit) return null;
+          const claims = (await (await fetch(`${api}&action=wbgetclaims&property=P18&entity=${hit.id}`)).json()).claims;
+          const file = claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+          if (!file) return null;
+          const c = await (await fetch(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url&iiurlwidth=500&titles=${encodeURIComponent('File:' + file)}`)).json();
+          return Object.values(c.query?.pages || {})[0]?.imageinfo?.[0]?.thumburl;
         },
         async () => { // Open Library
           const res = await fetch(`https://openlibrary.org/search/authors.json?q=${encodeURIComponent(name)}&limit=5`);
@@ -3635,7 +3708,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     }
 
     function resetToStarterBooks() {
+      const authorPhotos = state.authorPhotos;
       state = buildInitialState();
+      state.authorPhotos = authorPhotos;
       applyRatingBackup(state);
       saveState();
       renderAll();
@@ -4471,7 +4546,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           else drawWrappedFallbackCover(ctx, book, cx, cy, cw, ch, palette);
           ctx.restore();
 
-          if (optBookRank) drawReviewRankBadge(ctx,book,cardX+cardW-16,y+12,palette,rankMap);
+          if (optBookRank) drawReviewRankBadge(ctx,book,cx+80,cy+8,palette,rankMap);
           const tx = cx + cw + 24;
           const maxTw = cardX + cardW - pad - tx;
           ctx.textAlign = 'left';
