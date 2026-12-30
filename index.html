@@ -4119,16 +4119,40 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           ctx.font = '700 20px Inter, system-ui, sans-serif';
           ctx.fillText(item.label, cx, cardY + 56, colW - 20);
           ctx.fillStyle = palette.text;
-          // Fit long values to their own column instead of squeezing or clipping them.
-          const valueText = String(item.value ?? '');
+          // Wrap long stat values into at most two centered lines.
+          // Measure every line at the actual canvas font, rather than relying
+          // on fillText(maxWidth), which can visually compress or truncate text.
+          const valueText = String(item.value ?? '').trim();
           const maxValueWidth = Math.max(40, colW - 32);
-          let valueFontSize = 44;
-          do {
-            ctx.font = `700 ${valueFontSize}px Newsreader, Georgia, serif`;
-            if (ctx.measureText(valueText).width <= maxValueWidth || valueFontSize <= 18) break;
-            valueFontSize -= 1;
-          } while (true);
-          ctx.fillText(valueText, cx, cardY + 112);
+          const words = valueText.split(/\s+/).filter(Boolean);
+          const fitFont = (text, startSize, minimum = 16) => {
+            let size = startSize;
+            while (size > minimum) {
+              ctx.font = `700 ${size}px Newsreader, Georgia, serif`;
+              if (ctx.measureText(text).width <= maxValueWidth) break;
+              size--;
+            }
+            ctx.font = `700 ${size}px Newsreader, Georgia, serif`;
+            return size;
+          };
+          ctx.font = '700 44px Newsreader, Georgia, serif';
+          const tooWideAtFullSize = ctx.measureText(valueText).width > maxValueWidth;
+          let lines = [valueText];
+          if (tooWideAtFullSize && words.length > 1) {
+            // Choose the two-line split that minimizes the longest measured line.
+            let best = null;
+            for (let cut = 1; cut < words.length; cut++) {
+              const pair = [words.slice(0, cut).join(' '), words.slice(cut).join(' ')];
+              ctx.font = '700 35px Newsreader, Georgia, serif';
+              const widest = Math.max(...pair.map(line => ctx.measureText(line).width));
+              if (!best || widest < best.widest) best = { pair, widest };
+            }
+            if (best) lines = best.pair;
+          }
+          const fontSize = Math.min(...lines.map(line => fitFont(line, lines.length > 1 ? 35 : 44)));
+          ctx.font = `700 ${fontSize}px Newsreader, Georgia, serif`;
+          const yPositions = lines.length === 1 ? [cardY + 112] : [cardY + 96, cardY + 130];
+          lines.forEach((line, lineIndex) => ctx.fillText(line, cx, yPositions[lineIndex], maxValueWidth));
         });
         ctx.restore();
       }
