@@ -129,6 +129,7 @@
             <div id="more-dropdown" class="mobile-sheet hidden absolute right-0 mt-2 w-60 rounded-2xl bg-surface border border-line shadow-xl p-1.5 z-50">
               <button onclick="openWrappedModal(); closeMenus();" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-accent hover:bg-accentSoft transition">Export Wrapped Collage (9:16)</button>
               <button onclick="toggleThoughtsVisibility(); closeMenus();" class="w-full text-left px-3 py-2.5 rounded-xl text-sm hover:bg-paper transition" id="menu-toggle-thoughts">Hide Thoughts</button>
+              <button onclick="toggleStarScores(); closeMenus();" class="w-full text-left px-3 py-2.5 rounded-xl text-sm hover:bg-paper transition" id="menu-toggle-stars">Hide Star Scores</button>
               <button onclick="openSyncModal(); closeMenus();" class="w-full text-left px-3 py-2.5 rounded-xl text-sm hover:bg-paper transition">Sync with Phone (6-Digit Code)</button>
               <button onclick="exportJsonBackup(); closeMenus();" class="w-full text-left px-3 py-2.5 rounded-xl text-sm hover:bg-paper transition">Export JSON Backup</button>
               <button onclick="resetToStarterBooks(); closeMenus();" class="w-full text-left px-3 py-2.5 rounded-xl text-sm text-accent hover:bg-accentSoft transition">Reset to Starter 23 Books</button>
@@ -1769,7 +1770,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1">Rating (0–5)</label>
-            <input id="book-rating-input" type="number" step="0.5" min="0" max="5" value="4.5" class="w-full px-3.5 py-2 rounded-xl bg-paper border border-line text-sm">
+            <input id="book-rating-input" type="number" step="0.25" min="0" max="5" value="4.5" class="w-full px-3.5 py-2 rounded-xl bg-paper border border-line text-sm">
           </div>
           <div>
             <label class="block text-xs font-semibold uppercase tracking-wider text-inkMuted mb-1">Date Finished</label>
@@ -2011,6 +2012,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
               <label data-detail-modes="authors" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-author-books" type="checkbox" checked="" onchange="onWrappedDetailToggle('authorBooks', this.checked)"> Author Book Covers</label>
               <label data-detail-modes="book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-book-rank" type="checkbox" checked onchange="onWrappedDetailToggle('bookRank',this.checked)"> Rank Badge (#1, #2)</label>
               <label data-detail-modes="book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-thoughts" type="checkbox" checked="" onchange="onWrappedDetailToggle('thoughts', this.checked)"> Book Thoughts</label>
+              <label data-detail-modes="collage,book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-stars" type="checkbox" checked onchange="onWrappedDetailToggle()"> Star scores</label>
               <label data-detail-modes="collage,authors,book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer col-span-2"><input id="wrapped-opt-music" type="checkbox" checked="" onchange="onWrappedDetailToggle('music', this.checked)"> Include Background Music (Video Export)</label>
             </div>
           </div>
@@ -2183,6 +2185,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           (lst.books || []).forEach(b => {
             const key = `${String(b.title || '').trim().toLowerCase()}::${String(b.author || '').trim().toLowerCase()}`;
             if (!key || key === '::') return;
+            saveRatingBackup(key, b.rating);
             if (b.coverUrl) {
               map[key] = {
                 coverUrl: b.coverUrl,
@@ -2212,6 +2215,22 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         });
       } catch (_) {}
     }
+
+    const RATING_BACKUP_KEY = 'book_ranking_ratings_backup_v1';
+    function readRatingBackup() { try { return JSON.parse(localStorage.getItem(RATING_BACKUP_KEY) || '{}'); } catch (_) { return {}; } }
+    function saveRatingBackup(key, rating) { const map = readRatingBackup(); map[key] = rating; localStorage.setItem(RATING_BACKUP_KEY, JSON.stringify(map)); }
+    function applyRatingBackup(target) {
+      const map = readRatingBackup();
+      (target?.lists || []).forEach(l => (l.books || []).forEach(b => {
+        const key = `${String(b.title || '').trim().toLowerCase()}::${String(b.author || '').trim().toLowerCase()}`;
+        if (typeof map[key] === 'number') b.rating = map[key];
+      }));
+    }
+
+    // 4 -> "4.0", 4.5 -> "4.5", 4.25 -> "4.25"
+    function formatStars(rating) { return Number(rating || 0).toFixed(2).replace(/0$/, ''); }
+    function showWrappedStars() { return document.getElementById('wrapped-opt-stars')?.checked !== false; }
+    function toggleStarScores() { state.hideRatings = !state.hideRatings; saveState(); renderAll(); }
 
     function saveState() {
       try {
@@ -2359,7 +2378,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         </div>
         <div class="p-3.5 rounded-xl bg-paper border border-line">
           <p class="text-[11px] font-semibold uppercase tracking-wider text-inkMuted">Average Rating</p>
-          <p class="text-2xl font-serif font-semibold mt-0.5">${avg} ★</p>
+          <p class="text-2xl font-serif font-semibold mt-0.5">${state.hideRatings ? 'Hidden' : `${avg} ★`}</p>
         </div>
         <div class="p-3.5 rounded-xl bg-paper border border-line">
           <p class="text-[11px] font-semibold uppercase tracking-wider text-inkMuted">Unique Authors</p>
@@ -2448,7 +2467,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
                     <p class="text-sm text-inkMuted">${escapeHtml(book.author)}${book.dateFinished ? ` · Finished ${escapeHtml(book.dateFinished)}` : ''}</p>
                   </div>
                   <div class="flex items-center gap-1.5">
-                    <span class="px-2.5 py-1 rounded-lg bg-paper border border-line text-xs font-semibold">${Number(book.rating || 0).toFixed(1)} ★</span>
+                    ${state.hideRatings ? '' : `<span class="px-2.5 py-1 rounded-lg bg-paper border border-line text-xs font-semibold">${formatStars(book.rating)} ★</span>`}
                     <button onclick="openBookModal('${escapeHtml(book.id)}')" class="px-2.5 py-1 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs font-medium">Edit</button>
                     <button onclick="deleteBook('${escapeHtml(book.id)}')" class="px-2.5 py-1 rounded-lg hover:bg-accentSoft text-xs text-accent">✕</button>
                   </div>
@@ -3029,7 +3048,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
 
       const genre = document.getElementById('book-genre-input').value.trim();
       const pubDate = document.getElementById('book-pubdate-input').value.trim();
-      const rating = Number(document.getElementById('book-rating-input').value) || 0;
+      const rating = Math.round(Math.max(0, Math.min(5, Number(document.getElementById('book-rating-input').value) || 0)) * 4) / 4;
       const dateFinished = document.getElementById('book-date-input').value;
       const formats = Array.from(document.querySelectorAll('.book-format-cb:checked')).map(cb => cb.value);
 
@@ -3281,34 +3300,36 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       if (!authorName) return null;
       const key = authorName.trim().toLowerCase();
       if (key in authorPortraitCache) return authorPortraitCache[key];
-      try {
-        const olRes = await fetch(`https://openlibrary.org/search/authors.json?q=${encodeURIComponent(authorName)}&limit=1`);
-        if (olRes.ok) {
-          const olData = await olRes.json();
-          const olKey = olData?.docs?.[0]?.key;
-          if (olKey) {
-            const url = `https://covers.openlibrary.org/a/olid/${olKey}-M.jpg?default=false`;
-            const test = await loadCorsImage(url);
-            if (test && test.width > 30 && test.height > 30) {
-              authorPortraitCache[key] = url;
-              return url;
-            }
-          }
-        }
-      } catch (_) {}
-      try {
-        const wikiRes = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(authorName)}`);
-        if (wikiRes.ok) {
-          const wikiData = await wikiRes.json();
-          const thumb = wikiData?.thumbnail?.source;
-          if (thumb) {
-            authorPortraitCache[key] = thumb;
-            return thumb;
-          }
-        }
-      } catch (_) {}
-      authorPortraitCache[key] = null;
-      return null;
+      // Co-authored books use the first author; "R.F." becomes "R. F."
+      const name = authorName.split(/\s*(?:&|,| and )\s*/)[0].replace(/\.(?=\S)/g, '. ').trim();
+      const plain = t => String(t || '').normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase();
+      const writer = /writer|author|novelist|poet|journalist|historian|essayist|cartoonist|illustrator|musician/i;
+      const query = async (host, params) => {
+        const res = await fetch(`https://${host}/w/api.php?action=query&format=json&origin=*&generator=search&${params}`);
+        return Object.values((await res.json()).query?.pages || {}).sort((x, y) => x.index - y.index);
+      };
+      const sources = [
+        async () => { // Wikipedia article for this writer
+          const pages = await query('en.wikipedia.org', `gsrsearch=${encodeURIComponent(name + ' writer')}&gsrlimit=5&prop=pageimages|description&piprop=thumbnail&pithumbsize=400`);
+          return pages.find(p => plain(p.title.split(' (')[0]) === plain(name) && writer.test(p.description || ''))?.thumbnail?.source;
+        },
+        async () => { // Wikimedia Commons (freely licensed photos) with the full name in the file name
+          const pages = await query('commons.wikimedia.org', `gsrnamespace=6&gsrsearch=${encodeURIComponent(`"${name}"`)}&gsrlimit=10&prop=imageinfo&iiprop=url|mime&iiurlwidth=400`);
+          return pages.find(p => plain(p.title).includes(plain(name)) && !/signature|cover|book|grave|plaque/i.test(p.title) && /jpeg|png/.test(p.imageinfo?.[0]?.mime))?.imageinfo[0].thumburl;
+        },
+        async () => { // Open Library
+          const res = await fetch(`https://openlibrary.org/search/authors.json?q=${encodeURIComponent(name)}&limit=5`);
+          const best = ((await res.json()).docs || []).filter(d => plain(d.name) === plain(name)).sort((x, y) => (y.work_count || 0) - (x.work_count || 0))[0];
+          return best && `https://covers.openlibrary.org/a/olid/${best.key}-M.jpg?default=false`;
+        },
+      ];
+      for (const source of sources) {
+        try {
+          const url = await source();
+          if (url && await loadCorsImage(url)) return (authorPortraitCache[key] = url);
+        } catch (_) {}
+      }
+      return null; // not cached, so it is tried again next time
     }
 
     function getWrappedHeaderKicker() {
@@ -3615,6 +3636,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
 
     function resetToStarterBooks() {
       state = buildInitialState();
+      applyRatingBackup(state);
       saveState();
       renderAll();
       showToast('Restored starter 23 books');
@@ -4399,7 +4421,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         ctx.fillText(`${book.author}${book.pubDate ? ` · ${book.pubDate}` : ''}`, W / 2, metaY + (isShort ? 44 : 55), W - 120);
         ctx.fillStyle = palette.accent;
         ctx.font = `700 ${isShort ? 28 : 36}px Inter, system-ui, sans-serif`;
-        ctx.fillText(`${Number(book.rating || 0).toFixed(1)} ★${book.genre ? ` · ${book.genre}` : ''}`, W / 2, metaY + (isShort ? 92 : 120));
+        ctx.fillText([showWrappedStars() ? `${formatStars(book.rating)} ★` : '', book.genre].filter(Boolean).join(' · '), W / 2, metaY + (isShort ? 92 : 120));
         ctx.restore();
 
         if (optThoughts) {
@@ -4461,7 +4483,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           const metaSize = Math.max(16, Math.min(22, Math.round(cardH * 0.095)));
           ctx.fillStyle = palette.muted;
           ctx.font = `500 ${metaSize}px Inter, system-ui, sans-serif`;
-          ctx.fillText(`${book.author} · ${Number(book.rating || 0).toFixed(1)} ★`, tx, cy + titleSize + metaSize + 12, maxTw);
+          ctx.fillText(`${book.author}${showWrappedStars() ? ` · ${formatStars(book.rating)} ★` : ''}`, tx, cy + titleSize + metaSize + 12, maxTw);
 
           if (optThoughts) {
             const notes = stripHtmlToText(book.thoughts);
@@ -4624,9 +4646,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       const statsItems = [];
       if (optStats) {
         statsItems.push({ label: 'BOOKS READ', value: String(books.length) });
-        statsItems.push({ label: 'AVG RATING', value: `${avgRating} ★` });
+        if (showWrappedStars()) statsItems.push({ label: 'AVG RATING', value: `${avgRating} ★` });
       }
-      if (optGenre) statsItems.push({ label: 'TOP GENRE', value: topGenre.slice(0, 14) });
+      if (optGenre) statsItems.push({ label: 'TOP GENRE', value: topGenre });
       if (optPages) statsItems.push({ label: 'EST. PAGES', value: totalPages.toLocaleString() });
 
       const gridCount = getWrappedTargetCount(books.length);
@@ -4788,9 +4810,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           const statsItems = [];
           if (optStats) {
             statsItems.push({ label: 'BOOKS READ', value: String(books.length) });
-            statsItems.push({ label: 'AVG RATING', value: `${avgRating} ★` });
+            if (showWrappedStars()) statsItems.push({ label: 'AVG RATING', value: `${avgRating} ★` });
           }
-          if (optGenre) statsItems.push({ label: 'TOP GENRE', value: topGenre.slice(0, 14) });
+          if (optGenre) statsItems.push({ label: 'TOP GENRE', value: topGenre });
           if (optPages) statsItems.push({ label: 'EST. PAGES', value: totalPages.toLocaleString() });
 
           const gridCount = getWrappedTargetCount(books.length);
@@ -4917,6 +4939,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     }
 
     function renderAll() {
+      const starBtn = document.getElementById('menu-toggle-stars');
+      if (starBtn) starBtn.textContent = state.hideRatings ? 'Show Star Scores' : 'Hide Star Scores';
       renderListSwitcherUI();
       updateStats();
       renderListsGrid();
@@ -4929,12 +4953,14 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       try {
         loadState();
         applyCoverPreferenceBackup(state);
+        applyRatingBackup(state);
         switchView(state.view || 'list');
         setTimeout(() => { ensureBookCoversHaveArt(); }, 600);
       } catch (err) {
         console.error('Failed to initialize app:', err);
         state = buildInitialState();
         applyCoverPreferenceBackup(state);
+        applyRatingBackup(state);
         renderAll();
       }
     });
