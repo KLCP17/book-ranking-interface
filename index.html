@@ -3380,11 +3380,13 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     }
 
     const authorPortraitCache = {};
+    const portraitMisses = {};
     async function fetchAuthorPortraitUrl(authorName) {
       if (!authorName) return null;
       const key = authorName.trim().toLowerCase();
       const uploaded = state.authorPhotos?.[key] || Object.entries(state.authorPhotos || {}).find(([k]) => sameAuthor(k, key))?.[1];
       if (uploaded) return uploaded;
+      if (Date.now() - (portraitMisses[key] || 0) < 60000) return null;
       if (key in authorPortraitCache) return authorPortraitCache[key];
       // Co-authored books use the first author; "R.F." becomes "R. F."
       const name = authorName.split(/\s*(?:&|,| and )\s*/)[0].replace(/\.(?=\S)/g, '. ').trim();
@@ -3430,7 +3432,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           if (url && await loadCorsImage(url)) return (authorPortraitCache[key] = url);
         } catch (_) {}
       }
-      return null; // not cached, so it is tried again next time
+      portraitMisses[key] = Date.now();
+      return null; // tried again after a minute
     }
 
     function getWrappedHeaderKicker() {
@@ -3755,6 +3758,10 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     let wrappedHighlightBookIds = [];
     let wrappedRenderTimer = null;
 
+    ['input', 'change'].forEach(type => document.addEventListener(type, event => {
+      if (event.target.closest?.('#wrapped-modal')) scheduleWrappedRefresh(150);
+    }));
+
     function scheduleWrappedRefresh(delayMs = 80) {
       const modal = document.getElementById('wrapped-modal');
       if (!modal || modal.classList.contains('hidden')) return;
@@ -3822,6 +3829,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
 
     function syncHighlightBookIds() {
       const books = getActiveList().books || [];
+      const active = document.getElementById('wrapped-book-select')?.value;
+      if (wrappedHighlightCount === 1 && books.some(b => b.id === active)) wrappedHighlightBookIds = [active];
       while (wrappedHighlightBookIds.length < wrappedHighlightCount) {
         const fallback = books[wrappedHighlightBookIds.length % Math.max(1, books.length)]?.id || '';
         wrappedHighlightBookIds.push(fallback);
@@ -3833,13 +3842,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       wrappedHighlightCount = Math.max(1, Math.min(5, Number(val) || 1));
       syncHighlightBookIds();
       renderHighlightBookSlots();
-      const countInput = document.getElementById('wrapped-count-input');
-      if (countInput) {
-        countInput.value = String((lst.books || []).length || 12);
-      }
-      document.getElementById('wrapped-modal').classList.remove('hidden');
-      syncWrappedBookThoughtsInput();
-      setWrappedMode('collage');
+      scheduleWrappedRefresh();
     }
 
     function setHighlightSlotBook(slotIdx, bookId) {
@@ -4797,11 +4800,27 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       }
     }
 
-    async function renderWrappedCanvas(progress = 1) {
+    let wrappedRenderId = 0;
+    let latestWrappedRender;
+    function renderWrappedCanvas(progress = 1) {
+      const id = ++wrappedRenderId;
+      latestWrappedRender = (async () => {
+        const buffer = document.createElement('canvas');
+        await drawWrappedInto(buffer, progress);
+        if (id !== wrappedRenderId) return latestWrappedRender;
+        const canvas = document.getElementById('wrapped-canvas');
+        if (!canvas || !buffer.width) return;
+        canvas.width = buffer.width;
+        canvas.height = buffer.height;
+        canvas.getContext('2d').drawImage(buffer, 0, 0);
+      })();
+      return latestWrappedRender;
+    }
+
+    async function drawWrappedInto(canvas, progress) {
+      syncHighlightBookIds();
       try { await Promise.all([400, 700].map(w => document.fonts.load(`${w} 24px Inter`))); } catch (_) {}
-      const canvas = document.getElementById('wrapped-canvas');
       const statusEl = document.getElementById('wrapped-status');
-      if (!canvas) return;
       const ctx = canvas.getContext('2d');
       const { W, H, label: formatLabel } = getWrappedDimensions();
       if (canvas.width !== W || canvas.height !== H) {
