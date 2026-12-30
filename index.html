@@ -1995,7 +1995,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
               <label data-detail-modes="collage" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-author" type="checkbox" checked="" onchange="onWrappedDetailToggle('author', this.checked)"> Favourite Author</label>
               <label data-detail-modes="collage" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-rank-badge" type="checkbox" checked="" onchange="onWrappedDetailToggle('rankBadge', this.checked)"> Rank Badges (#1, #2)</label>
               <label data-detail-modes="collage" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-zoom-reveal" type="checkbox" checked="" onchange="onWrappedDetailToggle('zoomReveal', this.checked)"> Zoom-In Before Reveal</label>
-              <label data-detail-modes="collage" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-reverse-reveal" type="checkbox" onchange="onWrappedDetailToggle('reverseReveal', this.checked)"> Reveal Least → Top Ranked</label>
+              <label data-detail-modes="collage" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-reverse-reveal" type="checkbox" checked onchange="onWrappedDetailToggle('reverseReveal', this.checked)"> Reveal Least → Top Ranked</label>
               <label data-detail-modes="collage" class="inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer col-span-2 hidden">
                 <span>Dramatic Spotlight For Top</span>
                 <select id="wrapped-dramatic-top-select" onchange="onWrappedDetailToggle('dramaticTop', this.value)" class="px-2 py-0.5 rounded bg-surface border border-line text-xs font-semibold">
@@ -4119,8 +4119,16 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           ctx.font = '700 20px Inter, system-ui, sans-serif';
           ctx.fillText(item.label, cx, cardY + 56, colW - 20);
           ctx.fillStyle = palette.text;
-          ctx.font = '700 44px Newsreader, Georgia, serif';
-          ctx.fillText(item.value, cx, cardY + 112, colW - 20);
+          // Fit long values to their own column instead of squeezing or clipping them.
+          const valueText = String(item.value ?? '');
+          const maxValueWidth = Math.max(40, colW - 32);
+          let valueFontSize = 44;
+          do {
+            ctx.font = `700 ${valueFontSize}px Newsreader, Georgia, serif`;
+            if (ctx.measureText(valueText).width <= maxValueWidth || valueFontSize <= 18) break;
+            valueFontSize -= 1;
+          } while (true);
+          ctx.fillText(valueText, cx, cardY + 112);
         });
         ctx.restore();
       }
@@ -4264,6 +4272,11 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         ctx.save();
         ctx.globalAlpha = popP;
         ctx.textAlign = 'center';
+        // High-contrast shadow behind all reveal text, regardless of theme or cover art.
+        ctx.shadowColor = 'rgba(0,0,0,0.96)';
+        ctx.shadowBlur = 22;
+        ctx.shadowOffsetX = 2;
+        ctx.shadowOffsetY = 5;
         if (isDramatic) {
           const bannerLabel = rankNum === 1 ? '★ RANKED #1 OF THE LIST ★' : `RANKED #${rankNum}`;
           ctx.fillStyle = palette.accent;
@@ -4273,8 +4286,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         ctx.fillStyle = '#FFFFFF';
         ctx.font = `700 ${isDramatic ? 38 : 32}px Newsreader, Georgia, serif`;
         ctx.fillText(book.title, W / 2, spotY + spotH + 50, W - 120);
-        if (isDramatic && book.author) {
-          ctx.fillStyle = 'rgba(255,255,255,0.82)';
+        if (book.author) {
+          ctx.fillStyle = '#FFFFFF';
           ctx.font = '500 24px Inter, system-ui, sans-serif';
           ctx.fillText(book.author, W / 2, spotY + spotH + 86, W - 120);
         }
