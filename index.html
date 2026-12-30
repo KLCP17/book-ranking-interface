@@ -1312,6 +1312,7 @@
       <div id="tier-board-container" class="space-y-3">
             <div class="bg-surface border border-line rounded-2xl overflow-hidden flex flex-col sm:flex-row">
               <div class="sm:w-56 p-4 text-white flex flex-col justify-between gap-2 shrink-0" style="background:#8C3B2B">
+                <button type="button" onpointerdown="startTierOrderDrag(event,'${escapeHtml(tier.id)}')" style="touch-action:none" class="w-full text-xs text-white/90 bg-black/20 hover:bg-black/35 rounded py-1 cursor-grab" aria-label="Drag tier ${escapeHtml(tier.label)} to reorder">⠿ Drag tier</button>
                 <div class="flex items-center justify-between gap-2">
                   <span contenteditable="true" onblur="updateTierMeta('S', 'label', this.textContent)" class="font-serif text-2xl font-bold px-1.5 py-0.5 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">S</span>
                   
@@ -2498,6 +2499,33 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       lst.books.splice(index, 0, book);
       saveState(); setSortMode('rank'); renderAll();
     }
+    // Keep the Ranked List consistent with the vertical order of the Tier Board.
+    // A book newly moved into a tier becomes that tier's highest-ranked book.
+    function placeBookAtTopOfTier(bookId, tierId, beforeBookId = null) {
+      const lst = getActiveList();
+      const moving = lst.books.find(b => b.id === bookId);
+      if (!moving || !lst.tiers.some(t => t.id === tierId)) return;
+      const oldTier = moving.tier || 'B';
+      moving.tier = tierId;
+      const others = lst.books.filter(b => b.id !== bookId);
+      const group = lst.tiers.find(t => t.id === tierId);
+      const firstInTier = others.find(b => (b.tier || 'B') === tierId);
+      const anchor = beforeBookId && beforeBookId !== bookId && others.some(b => b.id === beforeBookId && (b.tier || 'B') === tierId)
+        ? beforeBookId : firstInTier?.id;
+      const ordered = [];
+      lst.tiers.forEach(t => {
+        const members = others.filter(b => (b.tier || 'B') === t.id);
+        if (t.id === group.id) {
+          const at = anchor ? members.findIndex(b => b.id === anchor) : 0;
+          members.splice(at < 0 ? 0 : at, 0, moving);
+        }
+        ordered.push(...members);
+      });
+      ordered.push(...others.filter(b => !lst.tiers.some(t => t.id === (b.tier || 'B'))));
+      lst.books = ordered;
+      saveState(); renderAll();
+    }
+
     function autoAssignTiers() {
       const lst = getActiveList();
       if (!lst.books.length || !lst.tiers.length) return;
@@ -2558,13 +2586,8 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         const book = lst.books.find(b => b.id === d.id);
         const tierId = target.dataset.tierZone;
         if (!book || !lst.tiers.some(t => t.id === tierId)) return;
-        book.tier = tierId;
         const other = under?.closest('[data-tier-book]')?.dataset.tierBook;
-        const from = lst.books.findIndex(b => b.id === d.id);
-        const [moved] = lst.books.splice(from,1);
-        const to = lst.books.findIndex(b => b.id === other);
-        lst.books.splice(to < 0 ? lst.books.length : to,0,moved);
-        saveState(); renderAll();
+        placeBookAtTopOfTier(d.id, tierId, other);
       }
     }
 
@@ -2591,7 +2614,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     function renderTierBoard() {
       const lst = getActiveList();
       const container = document.getElementById('tier-board-container');
-      const isDefaultId = id => ['S', 'A', 'B', 'C', 'D'].includes(id);
+      // Every tier, including starter tiers, can be reordered or removed.
 
       container.innerHTML = lst.tiers
         .map(tier => {
@@ -2599,9 +2622,10 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           return `
             <div data-tier-zone="${escapeHtml(tier.id)}" class="bg-surface border border-line rounded-2xl overflow-hidden flex flex-col sm:flex-row">
               <div class="sm:w-56 p-4 text-white flex flex-col justify-between gap-2 shrink-0" style="background:${escapeHtml(tier.color || '#5C574F')}">
+                <button type="button" onpointerdown="startTierOrderDrag(event,'${escapeHtml(tier.id)}')" style="touch-action:none" class="w-full text-xs text-white/90 bg-black/20 hover:bg-black/35 rounded py-1 cursor-grab" aria-label="Drag tier ${escapeHtml(tier.label)} to reorder">⠿ Drag tier</button>
                 <div class="flex items-center justify-between gap-2">
                   <span contenteditable="true" onblur="updateTierMeta('${escapeHtml(tier.id)}', 'label', this.textContent)" class="font-serif text-2xl font-bold px-1.5 py-0.5 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">${escapeHtml(tier.label)}</span>
-                  ${!isDefaultId(tier.id) ? `<button onclick="deleteTier('${escapeHtml(tier.id)}')" class="text-xs px-2 py-0.5 rounded bg-black/20 hover:bg-black/35">✕</button>` : ''}
+                  <button type="button" onclick="deleteTier('${escapeHtml(tier.id)}')" class="text-xs px-2 py-0.5 rounded bg-black/20 hover:bg-black/35" aria-label="Delete tier ${escapeHtml(tier.label)}" title="Delete tier">✕</button>
                 </div>
                 <p contenteditable="true" onblur="updateTierMeta('${escapeHtml(tier.id)}', 'description', this.textContent)" class="text-xs text-white/90 px-1.5 py-1 rounded hover:bg-white/15 focus:bg-white/20 focus:outline-none">${escapeHtml(tier.description || '')}</p>
               </div>
@@ -2635,9 +2659,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       const lst = getActiveList();
       const b = lst.books.find(x => x.id === bookId);
       if (!b) return;
-      b.tier = tierId;
-      saveState();
-      renderTierBoard();
+      placeBookAtTopOfTier(bookId, tierId);
     }
 
     function openAddTierModal() {
@@ -2668,14 +2690,73 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       showToast(`Added Tier ${label}`);
     }
 
+    function syncBooksToTierOrder(lst) {
+      const grouped = [];
+      lst.tiers.forEach(t => grouped.push(...lst.books.filter(b => (b.tier || 'B') === t.id)));
+      grouped.push(...lst.books.filter(b => !lst.tiers.some(t => t.id === (b.tier || 'B'))));
+      lst.books = grouped;
+    }
+    function moveTierToIndex(tierId, targetId) {
+      const lst = getActiveList();
+      const from = lst.tiers.findIndex(t => t.id === tierId);
+      const to = lst.tiers.findIndex(t => t.id === targetId);
+      if (from < 0 || to < 0 || from === to) return;
+      const [tier] = lst.tiers.splice(from, 1);
+      lst.tiers.splice(to, 0, tier);
+      syncBooksToTierOrder(lst);
+      saveState(); renderAll();
+    }
+    let tierOrderDrag = null;
+    function startTierOrderDrag(event, tierId) {
+      if (event.button !== 0 || tierOrderDrag || currentDrag) return;
+      event.preventDefault();
+      tierOrderDrag = {tierId, pointerId:event.pointerId, handle:event.currentTarget,
+        x:event.clientX,y:event.clientY,target:null,moved:false};
+      tierOrderDrag.handle.style.opacity = '0.5';
+      window.addEventListener('pointermove',trackTierOrderDrag);
+      window.addEventListener('pointerup',finishTierOrderDrag);
+      window.addEventListener('pointercancel',cancelTierOrderDrag);
+    }
+    function trackTierOrderDrag(event) {
+      const d = tierOrderDrag;
+      if (!d || event.pointerId !== d.pointerId) return;
+      if (Math.hypot(event.clientX-d.x,event.clientY-d.y)>5) d.moved=true;
+      if (d.target) d.target.classList.remove('book-drop-target');
+      d.target = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-tier-zone]') || null;
+      if (d.target) d.target.classList.add('book-drop-target');
+      if (event.clientY < 70) window.scrollBy(0,-12);
+      if (event.clientY > window.innerHeight-70) window.scrollBy(0,12);
+    }
+    function cancelTierOrderDrag() {
+      if (!tierOrderDrag) return;
+      tierOrderDrag.handle.style.opacity = '';
+      if (tierOrderDrag.target) tierOrderDrag.target.classList.remove('book-drop-target');
+      tierOrderDrag=null;
+      window.removeEventListener('pointermove',trackTierOrderDrag);
+      window.removeEventListener('pointerup',finishTierOrderDrag);
+      window.removeEventListener('pointercancel',cancelTierOrderDrag);
+    }
+    function finishTierOrderDrag(event) {
+      const d=tierOrderDrag;
+      if (!d || event.pointerId !== d.pointerId) return;
+      const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-tier-zone]');
+      cancelTierOrderDrag();
+      if (d.moved && target) moveTierToIndex(d.tierId,target.dataset.tierZone);
+    }
     function deleteTier(tierId) {
       const lst = getActiveList();
-      lst.books.forEach(b => {
-        if (b.tier === tierId) b.tier = lst.tiers[0]?.id || 'B';
-      });
-      lst.tiers = lst.tiers.filter(t => t.id !== tierId);
-      saveState();
-      renderTierBoard();
+      const index = lst.tiers.findIndex(t => t.id === tierId);
+      if (index < 0) return;
+      if (lst.tiers.length <= 1) return showToast('Keep at least one tier.');
+      const tier = lst.tiers[index];
+      const count = lst.books.filter(b => (b.tier || 'B') === tierId).length;
+      const destination = lst.tiers[index + 1] || lst.tiers[index - 1];
+      if (!confirm(`Delete tier ${tier.label}? ${count} book${count === 1 ? '' : 's'} will move to tier ${destination.label}.`)) return;
+      lst.books.forEach(b => { if ((b.tier || 'B') === tierId) b.tier = destination.id; });
+      lst.tiers.splice(index,1);
+      syncBooksToTierOrder(lst);
+      saveState(); renderAll();
+      showToast(`Tier ${tier.label} deleted`);
     }
 
     // Cover Picker Modal
