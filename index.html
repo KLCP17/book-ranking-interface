@@ -967,7 +967,23 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
   <!-- Toast -->
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-xl bg-ink text-white text-sm shadow-lg"></div>
 
-  <script>
+  <dialog id="ask-dialog" class="rounded-2xl border border-line bg-surface text-ink p-0 shadow-xl" style="width:min(92vw,26rem)">
+  <form method="dialog" class="p-6 space-y-4">
+    <h2 id="ask-title" class="font-serif text-2xl font-semibold"></h2>
+    <p id="ask-message" class="text-sm text-inkMuted"></p>
+    <label id="ask-field" class="block space-y-1.5">
+      <span id="ask-label" class="text-xs font-semibold uppercase tracking-wider text-inkMuted"></span>
+      <input id="ask-input" type="text" maxlength="60" autocomplete="off" required class="w-full px-3.5 py-2.5 rounded-xl bg-paper border border-line text-sm">
+    </label>
+    <div class="flex justify-end gap-2">
+      <button type="submit" value="cancel" formnovalidate class="px-4 py-2.5 rounded-xl border border-line text-sm">Cancel</button>
+      <button id="ask-ok" type="submit" value="ok" class="px-4 py-2.5 rounded-xl bg-accent text-white text-sm font-semibold"></button>
+    </div>
+  </form>
+</dialog>
+<style>#ask-dialog { margin: auto; } #ask-dialog::backdrop { background: rgba(28,27,24,0.45); }</style>
+
+<script>
     const STORAGE_KEY = 'book_ranking_2026_v1';
     const COVER_BACKUP_KEY = 'book_ranking_covers_backup_v1';
     const SYNC_CODES_LOCAL_KEY = 'book_ranking_sync_codes_v1';
@@ -1211,8 +1227,32 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       renderAll();
     }
 
-    function openNewListModal() {
-      const name = prompt('New list name (e.g., 2027 TBR):');
+    // In-page replacement for the browser's prompt and confirm boxes.
+    function askDialog({ title, message = '', label = '', value = '', placeholder = '', ok = 'OK', input = true }) {
+      const dialog = document.getElementById('ask-dialog');
+      const field = document.getElementById('ask-input');
+      document.getElementById('ask-title').textContent = title;
+      document.getElementById('ask-message').textContent = message;
+      document.getElementById('ask-message').hidden = !message;
+      document.getElementById('ask-label').textContent = label;
+      document.getElementById('ask-field').hidden = !input;
+      document.getElementById('ask-ok').textContent = ok;
+      field.disabled = !input;
+      field.value = value;
+      field.placeholder = placeholder;
+      // Enter should confirm, not press the Cancel button that comes first.
+      field.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); document.getElementById('ask-ok').click(); } };
+      dialog.returnValue = '';
+      dialog.showModal();
+      if (input) field.select();
+      return new Promise(resolve => dialog.addEventListener('close', () => {
+        const confirmed = dialog.returnValue === 'ok';
+        resolve(input ? (confirmed ? field.value : null) : confirmed);
+      }, { once: true }));
+    }
+
+    async function openNewListModal() {
+      const name = await askDialog({ title: 'Create a list', label: 'List name', placeholder: 'e.g., 2027 TBR', ok: 'Create list' });
       if (!name || !name.trim()) return;
       const newList = {
         id: uid('list'),
@@ -1228,9 +1268,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       showToast(`Created "${newList.name}"`);
     }
 
-    function renameActiveList() {
+    async function renameActiveList() {
       const lst = getActiveList();
-      const name = prompt('Rename list:', lst.name);
+      const name = await askDialog({ title: 'Rename list', label: 'List name', value: lst.name, ok: 'Save name' });
       if (!name || !name.trim()) return;
       lst.name = name.trim();
       saveState();
@@ -1501,10 +1541,10 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       saveState(); renderAll();
     }
 
-    function autoAssignTiers() {
+    async function autoAssignTiers() {
       const lst = getActiveList();
       if (!lst.books.length || !lst.tiers.length) return;
-      if (!confirm(`Assign ${lst.books.length} books evenly across ${lst.tiers.length} tiers based on their Ranked List positions? This replaces current tier assignments.`)) return;
+      if (!(await askDialog({ title: 'Assign tiers by rank?', message: `Assign ${lst.books.length} books evenly across ${lst.tiers.length} tiers based on their Ranked List positions? This replaces current tier assignments.`, ok: 'Assign tiers', input: false }))) return;
       const count = lst.books.length, tiers = lst.tiers;
       lst.books.forEach((book, index) => {
         book.tier = tiers[Math.min(tiers.length - 1, Math.floor(index * tiers.length / count))].id;
@@ -1718,7 +1758,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       cancelTierOrderDrag();
       if (d.moved && target) moveTierToIndex(d.tierId,target.dataset.tierZone);
     }
-    function deleteTier(tierId) {
+    async function deleteTier(tierId) {
       const lst = getActiveList();
       const index = lst.tiers.findIndex(t => t.id === tierId);
       if (index < 0) return;
@@ -1726,7 +1766,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       const tier = lst.tiers[index];
       const count = lst.books.filter(b => (b.tier || 'B') === tierId).length;
       const destination = lst.tiers[index + 1] || lst.tiers[index - 1];
-      if (!confirm(`Delete tier ${tier.label}? ${count} book${count === 1 ? '' : 's'} will move to tier ${destination.label}.`)) return;
+      if (!(await askDialog({ title: 'Delete tier?', message: `Delete tier ${tier.label}? ${count} book${count === 1 ? '' : 's'} will move to tier ${destination.label}.`, ok: 'Delete tier', input: false }))) return;
       lst.books.forEach(b => { if ((b.tier || 'B') === tierId) b.tier = destination.id; });
       lst.tiers.splice(index,1);
       syncBooksToTierOrder(lst);
