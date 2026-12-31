@@ -2,7 +2,7 @@
 <html lang="en"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Book Ranking — 2026</title>
+  <title>In My Particular Order</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
@@ -106,7 +106,7 @@ body.is-new main > :not(#welcome), body.is-new [role="tablist"] { display: none 
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-inkMuted">Personal Reading Ledger</p>
-        <h1 class="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-ink">My Book Ranking</h1>
+        <h1 class="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-ink">In My Particular Order</h1>
       </div>
 
       <!-- View Switcher -->
@@ -925,7 +925,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
             <span class="block text-xs font-semibold uppercase tracking-wider text-inkMuted">Details to Include</span>
             <div class="grid grid-cols-2 gap-2 text-xs">
               <label data-detail-modes="book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-author-face" type="checkbox" checked onchange="onWrappedDetailToggle()"> Author Photo</label>
-              <div class="col-span-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line"><label class="inline-flex items-center gap-2"><input id="wrapped-opt-footer" type="checkbox" checked onchange="saveFooterSettings()"> Footer</label><input id="wrapped-footer-text" type="text" maxlength="60" placeholder="My Book Ranking · 2026" onchange="saveFooterSettings()" class="flex-1 min-w-0 px-2 py-1 rounded bg-surface border border-line"></div>
+              <div class="col-span-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line"><label class="inline-flex items-center gap-2"><input id="wrapped-opt-footer" type="checkbox" checked onchange="saveFooterSettings()"> Footer</label><input id="wrapped-footer-text" type="text" maxlength="60" placeholder="In My Particular Order · 2026" onchange="saveFooterSettings()" class="flex-1 min-w-0 px-2 py-1 rounded bg-surface border border-line"></div>
               <label data-detail-modes="collage,book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-cover-art" type="checkbox" checked="" onchange="onWrappedDetailToggle('coverArt', this.checked)"> Cover Art</label>
               <label data-detail-modes="collage,book" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer"><input id="wrapped-opt-user-photos" type="checkbox" checked="" onchange="onWrappedDetailToggle('userPhotos', this.checked)"> My Reading Photos</label>
               <label data-detail-modes="collage" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-paper border border-line cursor-pointer hidden"><input id="wrapped-opt-stats" type="checkbox" checked="" onchange="onWrappedDetailToggle('stats', this.checked)"> Books &amp; Avg Rating</label>
@@ -3071,7 +3071,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     }
     function getFooterText() {
       if (document.getElementById('wrapped-opt-footer')?.checked === false) return '';
-      return document.getElementById('wrapped-footer-text')?.value.trim() || 'My Book Ranking · 2026';
+      return document.getElementById('wrapped-footer-text')?.value.trim() || 'In My Particular Order · 2026';
     }
     function saveFooterSettings() {
       state.footerOn = document.getElementById('wrapped-opt-footer').checked;
