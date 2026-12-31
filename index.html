@@ -2,7 +2,7 @@
 <html lang="en"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Book Ranking — 2026</title>
+  <title>My Book Ranking</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
@@ -86,7 +86,17 @@ body.is-new main > :not(#welcome), body.is-new [role="tablist"] { display: none 
 .star-rating { display: inline-flex; cursor: pointer; font-size: 1.4rem; line-height: 1; touch-action: manipulation; }
 .star-rating .star { position: relative; display: inline-block; width: 1em; text-align: center; color: #D8D2C6; }
 .star-rating .fill { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; text-align: left; color: #9A442A; }
-.star-text { display: inline-block; width: 4.5rem; white-space: nowrap; }
+.rating-col { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; min-width: 5.5rem; }
+.rating-col .star-rating { font-size: 1.1rem; padding: 6px 0; }
+.score-input { width: 5.5rem; padding: 6px 4px; text-align: center; font-size: 16px; font-weight: 600; border: 1px solid #E4DFD5; border-radius: 10px; background: #F7F5F0; color: #1C1B18; }
+@media (max-width: 480px) {
+  article[data-rank-book] { display: grid; grid-template-columns: 2.25rem 5.5rem minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: 0.75rem; row-gap: 0.5rem; }
+  article[data-rank-book] > :first-child { grid-column: 1; grid-row: 1 / span 2; }
+  article[data-rank-book] > .rating-col { grid-column: 2; grid-row: 1 / span 2; }
+  article[data-rank-book] > .min-w-0 { display: contents; }
+  article[data-rank-book] > .min-w-0 > * { grid-column: 3; margin: 0; }
+  article[data-rank-book] > .min-w-0 > .pt-1 { grid-column: 1 / -1; grid-row: 3; }
+}
 .star-rating.previewing .fill { color: #E8A317; }
 </style>
 </head>
@@ -717,7 +727,7 @@ body.is-new main > :not(#welcome), body.is-new [role="tablist"] { display: none 
           <div id="book-photos-preview" class="flex flex-wrap gap-2"></div>
         </div>
         <div class="flex items-center justify-between pt-2">
-          <button type="button" onclick="autofillFormMetadata()" class="px-3 py-2 rounded-xl bg-surfaceMuted hover:bg-line/70 text-xs font-medium text-ink">Auto-fill Genre &amp; Date</button>
+          <button type="button" onclick="autofillFormMetadata(event)" class="px-3 py-2 rounded-xl bg-surfaceMuted hover:bg-line/70 text-xs font-medium text-ink">Auto-fill Genre &amp; Date</button>
           <div class="flex gap-2">
             <button type="button" onclick="closeBookModal()" class="px-4 py-2 rounded-xl border border-line text-sm">Cancel</button>
             <button type="submit" class="px-4 py-2 rounded-xl bg-accent text-white text-sm font-medium">Save Book</button>
@@ -1200,8 +1210,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     function starWidget(book) {
       const value = isRated(book.rating) ? book.rating : 0;
       const stars = [0, 1, 2, 3, 4].map(i => `<span class="star">★<span class="fill" style="width:${Math.max(0, Math.min(1, value - i)) * 100}%">★</span></span>`).join('');
-      const text = isRated(book.rating) ? formatStars(value) : 'Not rated';
-      return `<span class="inline-flex items-center gap-1.5"><span class="star-rating" role="slider" tabindex="0" aria-label="Rating" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${value}" data-rate="${book.id}" data-value="${value}">${stars}</span><span class="star-text text-xs font-semibold" data-saved="${text}">${text}</span><button type="button" data-clear="${book.id}" aria-label="Clear rating" class="text-xs text-inkMuted px-1" style="visibility:${isRated(book.rating) ? 'visible' : 'hidden'}">×</button></span>`;
+      const text = isRated(book.rating) ? formatStars(value) : '';
+      const title = escapeHtml(book.title);
+      return `<span class="star-rating" role="slider" tabindex="0" aria-label="Rating for ${title}" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${value}" data-rate="${book.id}" data-value="${value}">${stars}</span><input type="number" class="score-input" min="0" max="5" step="0.25" inputmode="decimal" placeholder="Score" aria-label="Score for ${title}, 0 to 5" value="${text}" data-score="${book.id}" data-saved="${text}">`;
     }
     function paintStars(widget, value) {
       widget.querySelectorAll('.fill').forEach((el, i) => { el.style.width = `${Math.max(0, Math.min(1, value - i)) * 100}%`; });
@@ -1225,18 +1236,16 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       const value = starValueAt(widget, event.clientX);
       widget.classList.add('previewing');
       paintStars(widget, value);
-      widget.nextElementSibling.textContent = formatStars(value);
+      if (document.activeElement !== widget.nextElementSibling) widget.nextElementSibling.value = formatStars(value);
     });
     document.addEventListener('pointerout', event => {
       const widget = event.target.closest?.('.star-rating');
       if (!widget || widget.contains(event.relatedTarget)) return;
       widget.classList.remove('previewing');
       paintStars(widget, Number(widget.dataset.value));
-      widget.nextElementSibling.textContent = widget.nextElementSibling.dataset.saved;
+      widget.nextElementSibling.value = widget.nextElementSibling.dataset.saved;
     });
     document.addEventListener('click', event => {
-      const clear = event.target.closest?.('[data-clear]');
-      if (clear) return setStarRating(clear.dataset.clear, null);
       const widget = event.target.closest?.('.star-rating');
       if (widget) setStarRating(widget.dataset.rate, starValueAt(widget, event.clientX));
     });
@@ -1246,6 +1255,21 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       if (!widget || !step) return;
       event.preventDefault();
       setStarRating(widget.dataset.rate, Math.max(0, Math.min(5, Number(widget.dataset.value) + step)));
+    });
+
+    // Typed scores snap to the nearest quarter; an empty box clears the rating.
+    document.addEventListener('change', event => {
+      const input = event.target.closest?.('[data-score]');
+      if (!input) return;
+      const book = getActiveList().books.find(b => b.id === input.dataset.score);
+      if (!book) return;
+      book.rating = input.value === '' ? null : Math.round(Math.max(0, Math.min(5, Number(input.value))) * 4) / 4;
+      saveState();
+      // Redraw after focus has moved on, so tapping the next control still works.
+      setTimeout(renderAll, 150);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && event.target.matches?.('[data-score]')) event.target.blur();
     });
 
     function saveState() {
@@ -1502,7 +1526,10 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
                 <button onclick="moveBook('${escapeHtml(book.id)}', 1)" class="w-7 h-7 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs" title="Move down">↓</button>
               </div>
 
-              ${renderCoverThumbnail(book)}
+              <div class="rating-col">
+                ${renderCoverThumbnail(book)}
+                ${state.hideRatings ? '' : starWidget(book)}
+              </div>
 
               <div class="min-w-0 flex-1 space-y-2">
                 <div class="flex flex-wrap items-start justify-between gap-2">
@@ -1511,7 +1538,6 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
                     <p class="text-sm text-inkMuted">${escapeHtml(book.author)}${book.dateFinished ? ` · Finished ${escapeHtml(book.dateFinished)}` : ''}</p>
                   </div>
                   <div class="flex items-center gap-1.5">
-                    ${state.hideRatings ? '' : starWidget(book)}
                     <button onclick="openBookModal('${escapeHtml(book.id)}')" class="px-2.5 py-1 rounded-lg bg-paper hover:bg-surfaceMuted border border-line text-xs font-medium">Edit</button>
                     <button onclick="deleteBook('${escapeHtml(book.id)}')" class="px-2.5 py-1 rounded-lg hover:bg-accentSoft text-xs text-accent">✕</button>
                   </div>
@@ -1926,6 +1952,9 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       document.getElementById('book-modal').classList.remove('hidden');
       pendingAuthorPhoto = undefined;
       document.getElementById('author-photo-url').value = '';
+      detailsRequest++;
+      ['genre', 'pubdate', 'author'].forEach(id => delete document.getElementById(`book-${id}-input`).dataset.auto);
+      if (bookId) autofillFormMetadata();
       refreshAuthorPhotoPreview();
     }
 
@@ -2088,52 +2117,87 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       if (year) document.getElementById('book-pubdate-input').value = year;
       if (genre) document.getElementById('book-genre-input').value = genre;
       document.getElementById('autocomplete-results')?.classList.add('hidden');
-      if (!year || !genre) {
-        autofillFormMetadata();
-      }
+      autofillFormMetadata();
     }
 
-    async function autofillFormMetadata() {
-      const titleInput = document.getElementById('book-title-input');
-      const authorInput = document.getElementById('book-author-input');
-      const genreInput = document.getElementById('book-genre-input');
-      const pubDateInput = document.getElementById('book-pubdate-input');
-      const title = (titleInput?.value || '').trim();
-      const author = (authorInput?.value || '').trim();
-      if (!title) {
-        showToast('Enter a book title first.');
-        return;
-      }
+    // Most specific genres first; plain "Fiction" is only the fallback.
+    const GENRE_RULES = [
+      ['Science Fiction', /science fiction|sci-fi/i], ['Fantasy', /fantasy/i], ['Dystopian', /dystopi/i], ['Horror', /horror/i],
+      ['Mystery', /myster|detective/i], ['Thriller', /thriller|suspense/i], ['Romance', /romance|love stories/i], ['Historical Fiction', /historical fiction/i],
+      ['Memoir', /memoir|autobiograph/i], ['Biography', /biograph/i], ['Essays', /essays/i], ['Poetry', /poetry|poems/i], ['Short Stories', /short stories/i],
+      ['Graphic Novel', /graphic novel|comics/i], ['Satire', /satire/i], ['Young Adult', /young adult/i], ['Self-Help', /self-help/i],
+      ['History', /^history/i], ['Literary Fiction', /literary|domestic fiction|psychological fiction/i], ['Fiction', /fiction|novel/i], ['Nonfiction', /non-?fiction/i],
+    ];
+    function pickGenre(subjects) {
+      const usable = subjects.filter(t => !/nyt:|bestseller|award|large type|reviewed/i.test(t));
+      const score = ([, rule]) => usable.filter(t => rule.test(t) && !/non-?fiction/i.test(t)).length;
+      const specific = GENRE_RULES.slice(0, -2).map(rule => [rule[0], score(rule)]).sort((x, y) => y[1] - x[1])[0];
+      if (specific[1]) return specific[0];
+      if (usable.some(t => /non-?fiction/i.test(t))) return 'Nonfiction';
+      return usable.some(t => /fiction|novel/i.test(t)) ? 'Fiction' : '';
+    }
+    async function lookupBookDetails(title, author) {
+      const found = { genre: '', pubDate: '', author: '' };
       try {
-        const query = author
-          ? `title=${encodeURIComponent(title)}&author=${encodeURIComponent(author)}`
-          : `title=${encodeURIComponent(title)}`;
-        const res = await fetch(`https://openlibrary.org/search.json?${query}&limit=1`);
-        if (!res.ok) return;
-        const data = await res.json();
-        const doc = data?.docs?.[0];
-        if (!doc) {
-          showToast('No extra metadata found.');
-          return;
-        }
-        let updated = false;
-        if (pubDateInput && !pubDateInput.value.trim() && doc.first_publish_year) {
-          pubDateInput.value = String(doc.first_publish_year);
+        const query = `title=${encodeURIComponent(title)}${author ? `&author=${encodeURIComponent(author)}` : ''}`;
+        const data = await (await fetch(`https://openlibrary.org/search.json?${query}&limit=3&fields=first_publish_year,author_name,subject`)).json();
+        const docs = data.docs || [];
+        found.pubDate = String(docs[0]?.first_publish_year || '');
+        found.author = docs[0]?.author_name?.[0] || '';
+        found.genre = pickGenre(docs.flatMap(d => d.subject || []));
+      } catch (_) {}
+      if (!found.genre || !found.pubDate) {
+        try { // Google Books as a second source
+          const q = `intitle:${title}${author ? ` inauthor:${author}` : ''}`;
+          const data = await (await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=3`)).json();
+          const info = (data.items || []).map(i => i.volumeInfo);
+          found.genre = found.genre || pickGenre(info.flatMap(i => i.categories || []));
+          found.pubDate = found.pubDate || String(info[0]?.publishedDate || '').slice(0, 4);
+        } catch (_) {}
+      }
+      return found;
+    }
+
+    let detailsRequest = 0;
+    async function autofillFormMetadata(event) {
+      const field = id => document.getElementById(`book-${id}-input`);
+      const title = field('title').value.trim();
+      const author = field('author').value.trim();
+      const clicked = Boolean(event); // the button passes its click event
+      if (!title) { if (clicked) showToast('Enter a book title first.'); return; }
+      const request = ++detailsRequest;
+      const found = await lookupBookDetails(title, author);
+      if (request !== detailsRequest || title !== field('title').value.trim()) return;
+      let updated = false;
+      // Fill blanks, and refresh earlier automatic values. Anything you typed stays.
+      [['genre', found.genre], ['pubdate', found.pubDate], ['author', found.author]].forEach(([id, value]) => {
+        const input = field(id);
+        if (value && (!input.value.trim() || (input.dataset.auto && id !== 'author'))) {
+          input.value = value;
+          input.dataset.auto = '1';
           updated = true;
         }
-        if (genreInput && !genreInput.value.trim() && doc.subject?.[0]) {
-          genreInput.value = String(doc.subject[0]).split('/')[0].trim();
-          updated = true;
-        }
-        if (authorInput && !authorInput.value.trim() && doc.author_name?.[0]) {
-          authorInput.value = String(doc.author_name[0]);
-          updated = true;
-        }
-        if (updated) showToast('Auto-filled book details!');
-      } catch (_) {
-        showToast('Could not fetch metadata right now.');
+      });
+      if (clicked) showToast(updated ? 'Auto-filled book details!' : 'No new details found.');
+    }
+    // Saving before the lookup finishes still fills in the saved book.
+    async function fillSavedDetails() {
+      const missing = getActiveList().books.filter(b => !b.genre || !b.pubDate).slice(-3);
+      for (const book of missing) {
+        const found = await lookupBookDetails(book.title, book.author);
+        const genre = book.genre || found.genre, pubDate = book.pubDate || found.pubDate;
+        if (genre === book.genre && pubDate === book.pubDate) continue;
+        Object.assign(book, { genre, pubDate });
+        saveState();
+        renderAll();
       }
     }
+    document.addEventListener('input', event => {
+      if (['book-genre-input', 'book-pubdate-input'].includes(event.target.id)) delete event.target.dataset.auto;
+    });
+    document.addEventListener('change', event => {
+      if (['book-title-input', 'book-author-input'].includes(event.target.id)) autofillFormMetadata();
+    });
 
     function saveBookForm(event) {
       event.preventDefault();
@@ -2192,6 +2256,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       closeBookModal();
       renderAll();
       showToast(editId ? 'Book updated!' : 'Book added!');
+      fillSavedDetails();
     }
 
     function toggleHideScans() {
