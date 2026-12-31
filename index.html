@@ -2,7 +2,7 @@
 <html lang="en"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Book Ranking</title>
+  <title>My Book Ranking — 2026</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
@@ -131,6 +131,7 @@ body.is-new main > :not(#welcome), body.is-new [role="tablist"] { display: none 
       <div class="flex flex-wrap justify-center gap-3">
         <button type="button" id="welcome-create" onclick="openNewListModal()" class="px-5 py-3 rounded-xl bg-accent text-white text-sm font-semibold">Create your list</button>
         <button type="button" onclick="exploreSampleList()" class="px-5 py-3 rounded-xl bg-surfaceMuted text-ink text-sm font-semibold">Explore the Sample List</button>
+        <button type="button" onclick="openSyncModal()" class="w-full text-sm text-accent underline">Load my lists from another device</button>
       </div>
     </section>
     <!-- List Selector & Stats Bar -->
@@ -785,7 +786,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
           <span id="sync-code-display" class="font-mono text-3xl font-bold tracking-[0.25em] text-ink">------</span>
           <button onclick="copySyncCode()" class="px-3 py-1.5 rounded-lg bg-surfaceMuted hover:bg-line text-xs font-medium">Copy</button>
         </div>
-        <button onclick="generateSixDigitSyncCode()" class="text-xs text-accent underline">Generate New Code</button>
+        <button onclick="generateSixDigitSyncCode()" class="text-xs text-accent underline">Create a code to send</button>
       </div>
       <div class="space-y-2">
         <label class="block text-xs font-semibold uppercase tracking-wider text-inkMuted">Load from Another Device</label>
@@ -2766,51 +2767,67 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       showToast(`Imported ${lines.length} books`);
     }
 
-    // 6-Digit Sync Modal (Local fallback + compatible with Supabase sync_codes)
+    // ===== SYNC SETTINGS: paste your two Supabase values between the quotes =====
+    const SUPABASE_URL = 'https://vlgiuwhrlavyvvvtlfoy.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_ukHJ-E4aTidcq4N2xwPnEw_qcJ6hkAv';
+    // ============================================================================
+
+    const syncStatus = text => { document.getElementById('sync-status-msg').textContent = text; };
+    async function callSupabase(fn, body) {
+      if (SUPABASE_URL.startsWith('PASTE') || SUPABASE_KEY.startsWith('PASTE')) throw new Error('Sync is not set up yet: the Supabase URL and key are missing.');
+      const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_KEY };
+      if (SUPABASE_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SUPABASE_KEY}`; // older "anon" keys
+      const base = SUPABASE_URL.trim().replace(/\/(rest\/v1\/?)?$/, '');
+      const res = await fetch(`${base}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Supabase error ${res.status}`);
+      return res.json();
+    }
     function openSyncModal() {
-      const code = generateSixDigitSyncCode();
-      document.getElementById('sync-code-display').textContent = code;
-      document.getElementById('sync-status-msg').textContent = 'Saved locally for quick testing; connect Supabase for cross-device 6-digit sync.';
+      document.getElementById('sync-code-display').textContent = '------';
+      syncStatus('On the device that has your lists, create a code. On the other device, type it in and press Load.');
       document.getElementById('sync-modal').classList.remove('hidden');
     }
     function closeSyncModal() {
       document.getElementById('sync-modal').classList.add('hidden');
     }
-    function generateSixDigitSyncCode() {
-      const code = String(Math.floor(100000 + Math.random() * 900000));
+    async function generateSixDigitSyncCode() {
+      const display = document.getElementById('sync-code-display');
+      display.textContent = '------';
+      syncStatus('Uploading your lists…');
       try {
-        const map = JSON.parse(localStorage.getItem(SYNC_CODES_LOCAL_KEY) || '{}');
-        map[code] = state;
-        localStorage.setItem(SYNC_CODES_LOCAL_KEY, JSON.stringify(map));
-      } catch (_) {}
-      const el = document.getElementById('sync-code-display');
-      if (el) el.textContent = code;
-      return code;
+        for (let tries = 0; tries < 5; tries++) {
+          const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+          if (await callSupabase('book_sync_save', { p_code: code, p_data: state })) {
+            display.textContent = code;
+            return syncStatus('Ready. Enter this code on your other device within 15 minutes.');
+          }
+        }
+        syncStatus('Could not get a free code. Please try again.');
+      } catch (err) {
+        syncStatus(`Could not create a code. ${err.message}`);
+      }
     }
     function copySyncCode() {
       const code = document.getElementById('sync-code-display').textContent.trim();
-      const ta = document.createElement('textarea');
-      ta.value = code;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-      showToast(`Copied ${code}`);
+      if (/^\d{6}$/.test(code)) navigator.clipboard?.writeText(code).then(() => showToast('Code copied'));
     }
-    function pullBySyncCode() {
+    async function pullBySyncCode() {
       const code = (document.getElementById('sync-code-input').value || '').trim();
+      if (!/^\d{6}$/.test(code)) return syncStatus('Enter all 6 digits.');
+      syncStatus('Looking for that code…');
       try {
-        const map = JSON.parse(localStorage.getItem(SYNC_CODES_LOCAL_KEY) || '{}');
-        if (!map[code]) {
-          document.getElementById('sync-status-msg').textContent = 'Code not found in this browser.';
-          return;
-        }
-        state = map[code];
+        const data = await callSupabase('book_sync_load', { p_code: code });
+        if (!data || !Array.isArray(data.lists) || !data.lists.length) return syncStatus('Code not found. It may be mistyped or older than 15 minutes.');
+        closeSyncModal();
+        if (!(await askDialog({ title: 'Replace this device’s lists?', message: 'The lists on this device will be replaced by the ones from your other device.', ok: 'Replace', input: false }))) return;
+        state = { ...data, onboarding: false };
         saveState();
+        switchView(state.view || 'list');
         renderAll();
-        document.getElementById('sync-status-msg').textContent = 'Loaded state from sync code.';
         showToast('Synced!');
-      } catch (_) {}
+      } catch (err) {
+        syncStatus(`Could not load. ${err.message}`);
+      }
     }
 
     function exportJsonBackup() {
