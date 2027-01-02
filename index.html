@@ -4632,7 +4632,7 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
     const h = hash(b.title), color = COLORS[h % COLORS.length], url = b.cover || b.coverUrl || '';
     const label = escapeHtml(`${b.title}${b.author ? ` by ${b.author}` : ''}`);
     const attrs = `type="button" data-shelf="${escapeHtml(keyOf(b))}" data-id="${escapeHtml(b.id || '')}" title="${label}" aria-label="${label}"`;
-    if (state.spines) return `<button ${attrs} class="vbook spine" style="${spineStyle(b, /^(https?:|data:image)/.test(url) ? url : '', color)}"><span>${escapeHtml(b.title)}</span></button>`;
+    if (state.spines) return `<button ${attrs} class="vbook spine" style="${spineStyle(b, /^(https?:|data:image)/.test(url) ? url : '', color)}"><span>${escapeHtml(b.title)}</span>${b.author ? `<i>${escapeHtml(spineAuthor(b))}</i>` : ''}</button>`;
     const img = /^(https?:|data:image)/.test(url) ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.remove()">` : '';
     return `<button ${attrs} class="vbook cover" style="background:${color}"><span>${escapeHtml(b.title)}</span>${img}</button>`;
   }
@@ -4846,7 +4846,8 @@ body.in-library #view-library { display: grid; }
 </script>
 <style>
 .vbook.spine { box-shadow: 1px 0 3px rgba(0,0,0,.45); }
-.vbook.spine span { font-size: inherit; white-space: normal; overflow: visible; width: auto; inset: 8px 1px; overflow: hidden !important; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; line-height: 1.05; }
+.vbook.spine span { font-size: inherit; white-space: normal; overflow: visible; width: auto; inset: 8px 1px calc(var(--au) + 8px); overflow: hidden !important; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; line-height: 1.05; }
+.vbook.spine i { position: absolute; left: 2px; right: 2px; bottom: 6px; height: var(--au); padding-top: 5px; border-top: 1px solid currentColor; writing-mode: vertical-rl; display: flex; align-items: center; justify-content: flex-start; white-space: nowrap; overflow: hidden; font: 600 var(--au-size)/1 Inter, system-ui, sans-serif; font-style: normal; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
 .grip { touch-action: none; cursor: grab; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #E4DFD5; background: #F7F5F0; }
 #lists-grid > .dragging { opacity: .6; outline: 2px dashed #9A442A; }
 </style>
@@ -4858,11 +4859,12 @@ body.in-library #view-library { display: grid; }
   window.STATUS = STATUS;
 
   // Last name, keeping particles ("Le Guin") and ignoring "Jr."
-  window.surnameKey = name => {
+  window.surnameKey = (name, lastOnly) => {
     const words = String(name || '').split(/\s*(?:&|,(?!\s*(?:Jr|Sr)))\s*/)[0].replace(/,?\s+(Jr|Sr|II|III|IV)\.?$/i, '').trim().split(/\s+/);
     let from = words.length - 1;
     while (from > 1 && /^(le|la|de|del|du|da|van|von|der|el|al)$/i.test(words[from - 1])) from--;
-    return `${words.slice(from).join(' ')} ${words.join(' ')}`;
+    const last = words.slice(from).join(' ');
+    return lastOnly === true ? last : `${last} ${words.join(' ')}`;
   };
 
   // ----- Covers from several sources -----
@@ -4963,6 +4965,11 @@ body.in-library #view-library { display: grid; }
     if (changed) renderRankedList();
   }
   const want = (key, job) => { if (!cache[key] && !tried.has(key)) { tried.add(key); queue.push([key, job]); setTimeout(work); } };
+  window.spineAuthor = book => {
+    const names = String(book.author || '').split(/\s*&\s*|\s+and\s+/).filter(Boolean).map(a => surnameKey(a, true));
+    const all = names.join(' · ');
+    return all.length > 16 && names.length > 1 ? `${names[0]} +${names.length - 1}` : all;
+  };
   window.spineStyle = (book, url, fallback) => {
     const sizeKey = `size:${plain(book.title)}:${plain(book.author)}`;
     want(sizeKey, () => size(book));
@@ -4974,10 +4981,15 @@ body.in-library #view-library { display: grid; }
     const width = Math.round(Math.max(20, Math.min(64, thick * PX)));
     const height = Math.round(Math.max(180, Math.min(240, (info.cm || 21) * PX)));
     const light = rgb && rgb[0] * 0.3 + rgb[1] * 0.6 + rgb[2] * 0.1 > 150;
+    // Reserve room at the foot of the spine for the author's last name.
+    const by = spineAuthor(book);
+    const authorSize = width < 24 ? 7 : 8.5;
+    const authorSpace = by ? Math.round(Math.min(height * 0.36, by.length * authorSize * 0.74 + 10)) : 0;
+    const room = height - 16 - authorSpace;
     // Shrink long titles; use a second line only where the spine is wide enough.
-    const lines = width >= 32 && book.title.length * 6.5 > height - 16 ? 2 : 1;
-    const font = Math.max(8, Math.min(13, Math.floor((height - 16) * lines / (book.title.length * 0.52)), Math.floor((width - 4) / (lines * 1.1))));
-    return `background-color:${rgb ? `rgb(${rgb})` : fallback};color:${light ? '#1C1B18' : '#fff'};width:${width}px;height:${height}px;font-size:${font}px`;
+    const lines = width >= 32 && book.title.length * 6.5 > room ? 2 : 1;
+    const font = Math.max(8, Math.min(13, Math.floor(room * lines / (book.title.length * 0.52)), Math.floor((width - 4) / (lines * 1.1))));
+    return `--au:${authorSpace}px;--au-size:${authorSize}px;background-color:${rgb ? `rgb(${rgb})` : fallback};color:${light ? '#1C1B18' : '#fff'};width:${width}px;height:${height}px;font-size:${font}px`;
   };
 
   // ----- Ownership boxes on every card -----
