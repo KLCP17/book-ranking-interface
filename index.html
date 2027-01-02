@@ -201,7 +201,7 @@ body.is-new main > :not(#welcome), body.is-new [role="tablist"] { display: none 
             <button onclick="setSortMode('rank'); closeMenus();" class="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-paper">Rank Order</button>
             <button onclick="setSortMode('rating-desc'); closeMenus();" class="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-paper">Highest Rating</button>
             <button onclick="setSortMode('title-asc'); closeMenus();" class="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-paper">Title (A–Z)</button>
-            <button onclick="setSortMode('author-asc'); closeMenus();" class="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-paper">Author (A–Z)</button>
+            <button onclick="setSortMode('author-asc'); closeMenus();" class="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-paper">Author (last name)</button>
             <button onclick="setSortMode('date-desc'); closeMenus();" class="w-full text-left px-3 py-2 rounded-xl text-sm hover:bg-paper">Date Finished</button>
           </div>
         </div>
@@ -1373,7 +1373,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
         rank: 'Rank Order',
         'rating-desc': 'Highest Rating',
         'title-asc': 'Title (A–Z)',
-        'author-asc': 'Author (A–Z)',
+        'author-asc': 'Author (last name)',
         'date-desc': 'Date Finished',
       };
       document.getElementById('sort-label').textContent = labels[mode] || 'Rank Order';
@@ -1417,7 +1417,7 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
       }
       if (sortMode === 'rating-desc') list.sort((a, b) => (b.book.rating || 0) - (a.book.rating || 0));
       if (sortMode === 'title-asc') list.sort((a, b) => a.book.title.localeCompare(b.book.title));
-      if (sortMode === 'author-asc') list.sort((a, b) => a.book.author.localeCompare(b.book.author));
+      if (sortMode === 'author-asc') list.sort((a, b) => surnameKey(a.book.author).localeCompare(surnameKey(b.book.author)));
       if (sortMode === 'date-desc') list.sort((a, b) => String(b.book.dateFinished || '').localeCompare(String(a.book.dateFinished || '')));
       return list;
     }
@@ -4630,7 +4630,7 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
     const h = hash(b.title), color = COLORS[h % COLORS.length], url = b.cover || b.coverUrl || '';
     const label = escapeHtml(`${b.title}${b.author ? ` by ${b.author}` : ''}`);
     const attrs = `type="button" data-shelf="${escapeHtml(keyOf(b))}" data-id="${escapeHtml(b.id || '')}" title="${label}" aria-label="${label}"`;
-    if (state.spines) return `<button ${attrs} class="vbook spine" style="background-color:${color};width:${28 + h % 17}px;height:${132 + (h >> 5) % 30}px"><span>${escapeHtml(b.title)}</span></button>`;
+    if (state.spines) return `<button ${attrs} class="vbook spine" style="${spineStyle(b, /^(https?:|data:image)/.test(url) ? url : '', color)}"><span>${escapeHtml(b.title)}</span></button>`;
     const img = /^(https?:|data:image)/.test(url) ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.remove()">` : '';
     return `<button ${attrs} class="vbook cover" style="background:${color}"><span>${escapeHtml(b.title)}</span>${img}</button>`;
   }
@@ -4658,7 +4658,7 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
   const SORTS = {
     rank: () => 0,
     title: (a, b) => bare(a.title).localeCompare(bare(b.title)),
-    author: (a, b) => String(a.author || '~').split(/\s+/).pop().localeCompare(String(b.author || '~').split(/\s+/).pop()),
+    author: (a, b) => surnameKey(a.author).localeCompare(surnameKey(b.author)),
     genre: text('genre'),
     pubDate: (a, b) => String(b.pubDate || '0').localeCompare(String(a.pubDate || '0')),
     rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
@@ -4691,6 +4691,7 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
     const owned = new Set(all.flatMap(b => b.formats || []));
     pop().innerHTML = `<form id="lib-edit" style="display:grid;gap:8px"><h2 class="font-serif text-2xl font-semibold">Edit book</h2>${fields.map(([k, label]) => `<label style="font-size:12px">${label}<input name="${k}" value="${escapeHtml(String(first(k)))}" ${k === 'title' ? 'required' : ''} ${k === 'rating' ? 'type="number" min="0" max="5" step="0.25"' : ''} style="display:block;width:100%;font-size:16px;padding:8px 10px;border:1px solid #E4DFD5;border-radius:10px"></label>`).join('')}
       <div class="tline">${FORMATS.map(f => `<label><input type="checkbox" name="format" value="${f}" ${owned.has(f) ? 'checked' : ''}> ${f}</label>`).join('')}</div>
+      <div class="tline">${STATUS.map(f => `<label><input type="checkbox" name="status" value="${f}" ${all.some(b => b.status?.includes(f)) ? 'checked' : ''}> ${f}</label>`).join('')}</div>
       <div class="tline" style="justify-content:flex-end"><button type="button" class="tb" data-close>Cancel</button><button class="tb main">Save</button></div></form>`;
     if (!pop().open) pop().showModal();
     el('lib-edit').onsubmit = e => {
@@ -4698,7 +4699,10 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
       const changed = [...e.target.querySelectorAll('input:not([type=checkbox])')].filter(i => i.value !== i.defaultValue);
       const formats = new FormData(e.target).getAll('format');
       const formatsChanged = formats.length !== owned.size || formats.some(f => !owned.has(f));
+      const status = new FormData(e.target).getAll('status');
+      const statusChanged = [...e.target.querySelectorAll('[name=status]')].some(i => i.checked !== i.defaultChecked);
       all.forEach(book => {
+        if (statusChanged) book.status = status;
         changed.forEach(i => { book[i.name] = i.name !== 'rating' ? i.value.trim() : i.value === '' ? null : Math.round(Math.max(0, Math.min(5, Number(i.value))) * 4) / 4; });
         if (formatsChanged) book.formats = [...formats, ...(book.formats || []).filter(f => !FORMATS.includes(f))];
       });
@@ -4742,12 +4746,13 @@ body.in-library #view-library { display: grid; }
     const map = new Map();
     const add = (book, listName) => {
       const key = keyOf(book);
-      const item = map.get(key) || { key, title: book.title, author: book.author || '', genre: '', year: '', rating: null, cover: '', formats: new Set(), lists: new Set(), direct: false };
+      const item = map.get(key) || { key, title: book.title, author: book.author || '', genre: '', year: '', rating: null, cover: '', formats: new Set(), status: new Set(), lists: new Set(), direct: false };
       item.genre ||= book.genre || '';
       item.year ||= String(book.pubDate || '').slice(0, 4);
       item.cover ||= /^(https?:|data:image)/.test(book.coverUrl || '') ? book.coverUrl : '';
       if (typeof book.rating === 'number') item.rating ??= book.rating;
       (book.formats || []).forEach(f => item.formats.add(f));
+      (book.status || []).forEach(f => item.status.add(f));
       if (listName) item.lists.add(listName); else item.direct = true;
       map.set(key, item);
     };
@@ -4760,7 +4765,7 @@ body.in-library #view-library { display: grid; }
   const surname = a => `${String(a).trim().split(/\s+/).pop()} ${a}`;
   const SORTS = {
     title: (a, b) => bare(a.title).localeCompare(bare(b.title)),
-    author: (a, b) => surname(a.author).localeCompare(surname(b.author)),
+    author: (a, b) => surnameKey(a.author).localeCompare(surnameKey(b.author)),
     genre: (a, b) => (a.genre || '~').localeCompare(b.genre || '~'),
     year: (a, b) => (b.year || '0').localeCompare(a.year || '0'),
     rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
@@ -4771,6 +4776,7 @@ body.in-library #view-library { display: grid; }
     genre: b => [b.genre || 'No genre'],
     year: b => [b.year || 'Year unknown'],
     format: b => b.formats.size ? [...b.formats] : ['No copy recorded'],
+    ownership: b => b.status.size ? [...b.status] : ['Not marked'],
     list: b => b.lists.size ? [...b.lists] : ['Not on a list'],
   };
 
@@ -4779,10 +4785,10 @@ body.in-library #view-library { display: grid; }
     const query = el('lib-search').value.trim().toLowerCase();
     const sort = SORTS[el('lib-sort').value], group = GROUPS[el('lib-group').value];
     const all = inventory();
-    const shown = all.filter(b => [b.title, b.author, b.genre, ...b.formats].join(' ').toLowerCase().includes(query)).sort((a, b) => sort(a, b) || SORTS.title(a, b));
+    const shown = all.filter(b => [b.title, b.author, b.genre, ...b.formats, ...b.status].join(' ').toLowerCase().includes(query)).sort((a, b) => sort(a, b) || SORTS.title(a, b));
     const groups = new Map();
     shown.forEach(b => group(b).forEach(name => (groups.get(name) || groups.set(name, []).get(name)).push(b)));
-    const row = b => `<div class="lib-item">${b.cover ? `<img src="${escapeHtml(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<div style="min-width:0;flex:1"><b>${escapeHtml(b.title)}</b>${escapeHtml([b.author, b.genre, b.year].filter(Boolean).join(' · '))}<div>${escapeHtml([b.rating === null ? '' : `${formatStars(b.rating)} ★`, [...b.formats].join(', '), [...b.lists].join(', ')].filter(Boolean).join(' · '))}</div></div><button type="button" class="tb" data-lib-edit="${escapeHtml(b.key)}">Edit</button>${b.direct && !b.lists.size ? `<button type="button" class="tb" data-unshelve="${escapeHtml(b.key)}" aria-label="Remove from library">×</button>` : ''}</div>`;
+    const row = b => `<div class="lib-item">${b.cover ? `<img src="${escapeHtml(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<div style="min-width:0;flex:1"><b>${escapeHtml(b.title)}</b>${escapeHtml([b.author, b.genre, b.year].filter(Boolean).join(' · '))}<div>${escapeHtml([b.rating === null ? '' : `${formatStars(b.rating)} ★`, [...b.status].join(', '), [...b.formats].join(', '), [...b.lists].join(', ')].filter(Boolean).join(' · '))}</div></div><button type="button" class="tb" data-lib-edit="${escapeHtml(b.key)}">Edit</button>${b.direct && !b.lists.size ? `<button type="button" class="tb" data-unshelve="${escapeHtml(b.key)}" aria-label="Remove from library">×</button>` : ''}</div>`;
     const names = [...groups.keys()].sort((a, b) => a.localeCompare(b));
     el('lib-count').textContent = `${all.length} ${all.length === 1 ? 'book' : 'books'} in your library`;
     el('lib-toggles').innerHTML = bookShelf.toggles();
@@ -4797,7 +4803,7 @@ body.in-library #view-library { display: grid; }
   view.innerHTML = `<form class="lib-box" id="lib-add"><b style="flex-basis:100%">Add a book to your library</b><input id="lib-title" placeholder="Title" aria-label="Title" required><input id="lib-author" placeholder="Author" aria-label="Author"><select id="lib-format" aria-label="Copy you own">${option('', 'No copy')}${['Hardcover', 'Paperback', 'Ebook', 'Audiobook'].map(f => option(f, f)).join('')}</select><button class="tb main">Add</button></form>
     <div class="lib-box"><input id="lib-search" type="search" placeholder="Search library" aria-label="Search library">
       <select id="lib-sort" aria-label="Sort by">${option('title', 'Sort: Title')}${option('author', 'Sort: Author last name')}${option('genre', 'Sort: Genre')}${option('year', 'Sort: Newest')}${option('rating', 'Sort: Rating')}</select>
-      <select id="lib-group" aria-label="Group by">${option('none', 'No grouping')}${option('author', 'Group: Author')}${option('genre', 'Group: Genre')}${option('year', 'Group: Year')}${option('format', 'Group: Format')}${option('list', 'Group: List')}</select></div>
+      <select id="lib-group" aria-label="Group by">${option('none', 'No grouping')}${option('author', 'Group: Author')}${option('genre', 'Group: Genre')}${option('year', 'Group: Year')}${option('format', 'Group: Format')}${option('list', 'Group: List')}${option('ownership', 'Group: Ownership')}</select></div>
     <p id="lib-count" style="font-size:13px;color:#66625B"></p><div id="lib-toggles" class="seg-row"></div><div id="lib-results" style="display:grid;gap:8px"></div>`;
   document.querySelector('main').appendChild(view);
 
@@ -4834,6 +4840,194 @@ body.in-library #view-library { display: grid; }
   });
   const draw = renderRankedList;
   renderRankedList = function () { draw.apply(this, arguments); render(); };
+})();
+</script>
+<style>
+.vbook.spine span { font-size: inherit; white-space: normal; overflow: visible; width: auto; inset: 6px 2px; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; line-height: 1.05; }
+.grip { touch-action: none; cursor: grab; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #E4DFD5; background: #F7F5F0; }
+#lists-grid > .dragging { opacity: .6; outline: 2px dashed #9A442A; }
+</style>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const plain = t => String(t || '').normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+  const STATUS = ['Owned', 'Borrowed', 'To Buy/Borrow'];
+  window.STATUS = STATUS;
+
+  // Last name, keeping particles ("Le Guin") and ignoring "Jr."
+  window.surnameKey = name => {
+    const words = String(name || '').split(/\s*(?:&|,(?!\s*(?:Jr|Sr)))\s*/)[0].replace(/,?\s+(Jr|Sr|II|III|IV)\.?$/i, '').trim().split(/\s+/);
+    let from = words.length - 1;
+    while (from > 1 && /^(le|la|de|del|du|da|van|von|der|el|al)$/i.test(words[from - 1])) from--;
+    return `${words.slice(from).join(' ')} ${words.join(' ')}`;
+  };
+
+  // ----- Covers from several sources -----
+  const json = async url => (await fetch(url)).json();
+  const matches = (book, title, author) => plain(title).startsWith(plain(book.title.split(':')[0])) && (!book.author || plain(author).includes(plain(surnameKey(book.author).split(' ')[0])));
+  async function appleCovers(book) {
+    const term = encodeURIComponent(`${book.title} ${book.author || ''}`);
+    const out = [];
+    for (const [media, label] of [['ebook', 'Apple Books'], ['audiobook', 'Apple audiobook']]) {
+      try {
+        const d = await json(`https://itunes.apple.com/search?term=${term}&media=${media}&country=CA&limit=5`);
+        d.results.filter(r => matches(book, r.trackName || r.collectionName || '', r.artistName)).forEach(r => out.push({ url: r.artworkUrl100.replace('100x100bb', '600x600bb'), label }));
+      } catch (_) {}
+    }
+    return out;
+  }
+  async function editionsOf(book) {
+    const d = await json(`https://openlibrary.org/search.json?title=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.author || '')}&limit=1&fields=key,cover_i,number_of_pages_median`);
+    const work = d.docs?.[0];
+    const entries = work ? (await json(`https://openlibrary.org${work.key}/editions.json?limit=60`)).entries || [] : [];
+    return { work, entries };
+  }
+  async function openLibraryCovers(book) {
+    try {
+      const { entries } = await editionsOf(book);
+      const english = entries.filter(e => !e.languages || e.languages.some(l => l.key.endsWith('/eng')));
+      return english.filter(e => e.covers?.[0] > 0).slice(0, 18).map(e => ({ url: `https://covers.openlibrary.org/b/id/${e.covers[0]}-L.jpg`, label: [e.publishers?.[0], String(e.publish_date || '').slice(-4)].filter(Boolean).join(' ') || 'Open Library' }));
+    } catch (_) { return []; }
+  }
+  async function googleCovers(book) {
+    try {
+      const d = await json(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`intitle:${book.title} inauthor:${book.author || ''}`)}&maxResults=10`);
+      return (d.items || []).filter(i => i.volumeInfo.imageLinks?.thumbnail).map(i => ({ url: i.volumeInfo.imageLinks.thumbnail.replace('http:', 'https:').replace('&edge=curl', ''), label: 'Google Books' }));
+    } catch (_) { return []; }
+  }
+  fetchLiveCoverCandidates = async function (book) {
+    liveCoverCandidates = [];
+    await Promise.all([appleCovers, openLibraryCovers, googleCovers].map(async source => {
+      for (const c of await source(book)) {
+        // Only offer pictures that load and can also be used in Wrapped exports.
+        if (liveCoverCandidates.some(x => x.url === c.url) || !(await loadCorsImage(c.url))) continue;
+        if (activeCoverBookId !== book.id) return;
+        liveCoverCandidates.push({ ...c, region: 'na', format: 'edition' });
+        const current = getActiveList().books.find(b => b.id === book.id);
+        if (current) renderCoverCandidates(current);
+      }
+    }));
+  };
+  // New and missing covers try Apple's sharper artwork first. Chosen covers are left alone.
+  const firstArt = findFirstWorkingCoverArt;
+  findFirstWorkingCoverArt = async function (book) {
+    for (const c of await appleCovers(book)) if (await loadCorsImage(c.url)) return c.url;
+    return firstArt.apply(this, arguments);
+  };
+
+  // ----- Spines: colour from the cover, size from the edition -----
+  const CACHE = 'spine_info_v1';
+  let cache = {};
+  try { cache = JSON.parse(localStorage.getItem(CACHE)) || {}; } catch (_) {}
+  const keep = (k, v) => { cache[k] = v; try { localStorage.setItem(CACHE, JSON.stringify(cache)); } catch (_) {} };
+  const tried = new Set(), queue = [];
+  let busy = false;
+  async function coverColour(url) {
+    const img = await loadCorsImage(url);
+    if (!img) return null;
+    const c = document.createElement('canvas'); c.width = 24; c.height = 36;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, 24, 36);
+    const data = g.getImageData(0, 0, 24, 36).data, buckets = {};
+    for (let i = 0; i < data.length; i += 4) {
+      const k = `${data[i] >> 5},${data[i + 1] >> 5},${data[i + 2] >> 5}`;
+      const b = buckets[k] ||= [0, 0, 0, 0];
+      b[0]++; b[1] += data[i]; b[2] += data[i + 1]; b[3] += data[i + 2];
+    }
+    const [n, r, gr, bl] = Object.values(buckets).sort((a, b) => b[0] - a[0])[0];
+    return [r / n, gr / n, bl / n].map(Math.round);
+  }
+  async function size(book) {
+    const { work, entries } = await editionsOf(book);
+    const heights = entries.map(e => {
+      const m = String(e.physical_dimensions || '').match(/([\d.]+)\s*x\s*([\d.]+).*?(cent|cm|inch)/i);
+      return m ? Math.max(+m[1], +m[2]) * (/inch/i.test(m[3]) ? 2.54 : 1) : 0;
+    }).filter(h => h > 10 && h < 40).sort((a, b) => a - b);
+    return { pages: work?.number_of_pages_median || entries.find(e => e.number_of_pages)?.number_of_pages || 0, cm: heights[Math.floor(heights.length / 2)] || 0 };
+  }
+  async function work() {
+    if (busy) return;
+    busy = true;
+    let changed = false;
+    while (queue.length) {
+      const [key, job] = queue.shift();
+      try { const value = await job(); if (value) { keep(key, value); changed = true; } } catch (_) {}
+    }
+    busy = false;
+    if (changed) renderRankedList();
+  }
+  const want = (key, job) => { if (!cache[key] && !tried.has(key)) { tried.add(key); queue.push([key, job]); setTimeout(work); } };
+  window.spineStyle = (book, url, fallback) => {
+    const sizeKey = `size:${plain(book.title)}:${plain(book.author)}`;
+    want(sizeKey, () => size(book));
+    if (url) want(`col:${url}`, () => coverColour(url));
+    const info = cache[sizeKey] || {}, rgb = url && cache[`col:${url}`];
+    const width = info.pages ? Math.round(Math.max(28, Math.min(66, 20 + info.pages / 13))) : 36;
+    const height = info.cm ? Math.round(Math.max(120, Math.min(162, 120 + (info.cm - 17) * 4.5))) : 150;
+    const light = rgb && rgb[0] * 0.3 + rgb[1] * 0.6 + rgb[2] * 0.1 > 150;
+    // Shrink long titles, wrapping onto a second line when one isn't enough.
+    const lines = (book.title.length * 6) > height - 12 ? 2 : 1;
+    const font = Math.max(7, Math.min(13, Math.floor((height - 14) * lines / (book.title.length * 0.52)), Math.floor((width - 4) / (lines * 1.1))));
+    return `background-color:${rgb ? `rgb(${rgb})` : fallback};color:${light ? '#1C1B18' : '#fff'};width:${width}px;height:${height}px;font-size:${font}px`;
+  };
+
+  // ----- Ownership boxes on every card -----
+  const draw = renderRankedList;
+  renderRankedList = function () {
+    draw.apply(this, arguments);
+    el('ranked-list-container').querySelectorAll('article[data-rank-book]').forEach(card => {
+      if (card.querySelector('.status-row')) return;
+      const book = getActiveList().books.find(b => b.id === card.dataset.rankBook);
+      if (!book) return;
+      card.querySelector('.min-w-0').insertAdjacentHTML('beforeend', `<div class="status-row tbr-row" style="border:0;padding:0;margin-top:8px"><div class="tline">${STATUS.map(s => `<label class="chip"><input type="checkbox" data-status="${escapeHtml(book.id)}" value="${s}" ${book.status?.includes(s) ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div></div>`);
+    });
+  };
+  document.addEventListener('change', e => {
+    const id = e.target.dataset?.status;
+    if (!id) return;
+    const book = getActiveList().books.find(b => b.id === id);
+    const set = new Set(book.status || []);
+    set[e.target.checked ? 'add' : 'delete'](e.target.value);
+    book.status = [...set];
+    saveState();
+  });
+
+  // ----- Drag lists into order (mouse, touch or arrow keys) -----
+  const grid = el('lists-grid');
+  const drawLists = renderListsGrid;
+  renderListsGrid = function () {
+    drawLists.apply(this, arguments);
+    [...grid.children].forEach((card, i) => {
+      card.dataset.list = state.lists[i].id;
+      card.querySelector('h3').parentElement.insertAdjacentHTML('afterbegin', `<button type="button" class="grip" aria-label="Move ${escapeHtml(state.lists[i].name)}: drag, or use arrow keys" title="Drag to reorder">⠿</button>`);
+    });
+  };
+  const saveOrder = () => { const ids = [...grid.children].map(c => c.dataset.list); state.lists.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); saveState(); };
+  let dragged;
+  grid.addEventListener('pointerdown', e => {
+    const grip = e.target.closest('.grip');
+    if (!grip) return;
+    e.preventDefault();
+    dragged = grip.closest('[data-list]'); dragged.classList.add('dragging');
+  });
+  document.addEventListener('pointermove', e => {
+    if (!dragged) return;
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('#lists-grid > [data-list]');
+    if (!over || over === dragged) return;
+    const cards = [...grid.children];
+    over[cards.indexOf(over) > cards.indexOf(dragged) ? 'after' : 'before'](dragged);
+  });
+  ['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => {
+    if (!dragged) return;
+    dragged.classList.remove('dragging'); dragged = null; saveOrder();
+  }));
+  grid.addEventListener('keydown', e => {
+    const grip = e.target.closest('.grip'), step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (!grip || !step) return;
+    e.preventDefault();
+    const card = grip.closest('[data-list]'), other = step < 0 ? card.previousElementSibling : card.nextElementSibling;
+    if (other) { other[step < 0 ? 'before' : 'after'](card); grip.focus(); saveOrder(); }
+  });
+  renderAll();
 })();
 </script>
 </body></html>
