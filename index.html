@@ -3,6 +3,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>In My Particular Order</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23F7F5F0%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2212%22%20width%3D%2211%22%20height%3D%2240%22%20rx%3D%222%22%20fill%3D%22%239A442A%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2220%22%20width%3D%2211%22%20height%3D%2232%22%20rx%3D%222%22%20fill%3D%22%231C1B18%22/%3E%3Crect%20x%3D%2241%22%20y%3D%2228%22%20width%3D%2211%22%20height%3D%2224%22%20rx%3D%222%22%20fill%3D%22%23C98A2B%22/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAACz0lEQVR4nO3bwVEVQRRA0cEyFS1XBKBBGAEREI8RGAFBQACuKEiCDcXWnUv+xzvdLc45Abyeqner/5/FXLw8P23wtz6sfgDeNwGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiI5OPqB9h+fv+647Srm7sdp3HS4hto33pGDOR1KwMatGwNzbQsoKFr1tA0awKasGANzeEtjERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiJZ/13YWp8+f9lx2uPD/Y7T3oVD30D71jNi4L/vuAENWvbRGjpoQEPXfKiGjhjQhAUfp6EjBsSOBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgkqN/F7bWrx/fdpx2eX2747QzuYGW2beeEQPPIaA1Bi17fkMCWmDomic3JKDZJix4ZkMCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJGsCurq5W3jE48P96NNfOeLy+nb06ROO+GPZDTS0oZPDhzZ0cvjQBc+sZ1v7EzaooTPHDmrozLGD1jy5nm35f6DdG3rTwN0betPA3Zc9v55t2y5enp/mn8p/w1sYiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASH4DWNJYPcu+dMMAAAAASUVORK5CYII=">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
@@ -4400,4 +4402,205 @@ The Left Hand of Darkness — Ursula K. Le Guin"></textarea>
     });
   </script>
 
+<style>
+body.tbr-list .rating-col .star-rating, body.tbr-list .rating-col .score-input { display: none; }
+.tb { padding: 8px 12px; min-height: 40px; border: 1px solid #E4DFD5; border-radius: 12px; background: #fff; color: #1C1B18; font-size: 13px; font-weight: 600; }
+.tb.on, .tb.main { background: #9A442A; border-color: #9A442A; color: #fff; }
+.tline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.tline a { color: #9A442A; text-decoration: underline; padding: 6px 0; }
+article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
+.tbr-row { display: grid; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #E4DFD5; }
+.tsec { display: grid; grid-template-columns: 4.5rem 1fr; gap: 8px; align-items: center; }
+.tlabel { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #66625B; }
+.chip input { position: absolute; opacity: 0; }
+.chip span, .tsec .links a { display: inline-block; padding: 7px 12px; border: 1px solid #E4DFD5; border-radius: 99px; font-size: 13px; cursor: pointer; text-decoration: none; }
+.chip input:checked + span { background: #9A442A; border-color: #9A442A; color: #fff; }
+.chip input:focus-visible + span { outline: 2px solid #1C1B18; outline-offset: 2px; }
+.reviews { font-size: 13px; display: grid; gap: 4px; }
+.reviews:empty { display: none; }
+.tbr-bar { display: grid; gap: 10px; justify-items: start; }
+.seg { display: inline-flex; gap: 4px; padding: 4px; background: #EFECE6; border-radius: 14px; }
+.seg button { min-height: 36px; padding: 6px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; color: #66625B; }
+.seg button.on { background: #fff; color: #1C1B18; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.picker { justify-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; background: #F5EAE6; border-radius: 16px; font-size: 14px; }
+.quiet { margin-left: auto; font-size: 12px; color: #66625B; text-decoration: underline; padding: 8px 0; }
+.move-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid #E4DFD5; border-radius: 10px; background: #F7F5F0; color: #1C1B18; vertical-align: middle; }
+.list-tab { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop { margin: auto; width: min(92vw, 26rem); border: 1px solid #E4DFD5; border-radius: 16px; padding: 20px; background: #fff; color: #1C1B18; }
+.pop::backdrop { background: rgba(28,27,24,.45); }
+</style>
+<dialog id="pop" class="pop"></dialog>
+<script>
+(() => {
+  const DEFAULT_LIB = { name: 'Toronto Public Library', url: 'https://tpl.bibliocommons.com/v2/search?query={q}&searchType=smart' };
+  const el = id => document.getElementById(id);
+  const isTbr = () => getActiveList().type === 'tbr';
+  const pop = el('pop');
+  const show = html => { pop.innerHTML = html + '<div class="tline" style="justify-content:flex-end;margin-top:14px"><button class="tb" data-close>Close</button></div>'; if (!pop.open) pop.showModal(); };
+
+  function storeLinks(book) {
+    const q = encodeURIComponent(`${book.title} ${book.author || ''}`.trim());
+    const lib = state.library || DEFAULT_LIB;
+    return [[lib.name, lib.url.replace('{q}', q)],
+      ['Indie (Booksellers.ca)', `https://www.google.com/search?q=site%3Abooksellers.ca+${q}`],
+      ['Indigo', `https://www.indigo.ca/search?q=${q}`],
+      ['Amazon', `https://www.amazon.ca/s?k=${q}&i=stripbooks`]]
+      .map(([n, u]) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener">${escapeHtml(n)}</a>`).join('');
+  }
+
+  function decorate() {
+    const list = getActiveList(), box = el('ranked-list-container');
+    document.body.classList.toggle('tbr-list', isTbr());
+    let bar = el('tbr-bar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'tbr-bar'; bar.className = 'tbr-bar'; bar.style.marginBottom = '12px'; box.before(bar); }
+    bar.innerHTML = `<div class="seg" role="group" aria-label="List type"><button class="${isTbr() ? '' : 'on'}" aria-pressed="${!isTbr()}" data-type="rank">Ranking list</button><button class="${isTbr() ? 'on' : ''}" aria-pressed="${isTbr()}" data-type="tbr">TBR list</button></div>`
+      + (isTbr() ? `<div class="picker"><b>Pick my next read</b><div class="tline"><button class="tb main" data-wheel>Spin the wheel</button><button class="tb main" data-suggest="0">Suggest one</button></div><button class="quiet" data-library>Change library</button></div>` : '');
+    // The middle tab carries the active list's name.
+    rankTab ||= [...document.querySelectorAll('button')].find(t => t.textContent.trim() === 'Ranked List');
+    if (rankTab) { rankTab.textContent = list.name; rankTab.title = list.name; rankTab.classList.add('list-tab'); }
+    box.querySelectorAll('article[data-rank-book]').forEach(card => {
+      const id = card.dataset.rankBook, book = list.books.find(b => b.id === id);
+      if (!book || card.querySelector('.move-icon')) return;
+      const safe = escapeHtml(id);
+      const edit = [...card.querySelectorAll('button')].find(t => t.textContent.trim() === 'Edit');
+      const move = `<button type="button" class="move-icon" data-transfer="${safe}" title="Move or copy to another list" aria-label="Move or copy to another list"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></button>`;
+      if (edit) edit.insertAdjacentHTML('beforebegin', move);
+      if (!isTbr()) return;
+      const formats = ['Hardcover', 'Paperback', 'Ebook', 'Audiobook'];
+      card.querySelectorAll('.min-w-0 span').forEach(tag => { if (formats.includes(tag.textContent.trim()) && !tag.children.length) tag.style.display = 'none'; });
+      const notes = card.querySelector('[id^="thoughts-"]')?.closest('.pt-1');
+      if (notes && !notes.textContent.replace(/[BIUS“•⇥⇤\s]|1\. List|List/g, '') && !openNotes.has(id)) notes.style.display = 'none';
+      const panel = document.createElement('div');
+      panel.className = 'tbr-row';
+      panel.innerHTML = `<div class="tsec"><span class="tlabel">I own</span><div class="tline">${formats.map(f => `<label class="chip"><input type="checkbox" data-own="${safe}" value="${f}" ${book.formats?.includes(f) ? 'checked' : ''}><span>${f}</span></label>`).join('')}</div></div>
+        <div class="tsec"><span class="tlabel">Get it</span><div class="tline links">${storeLinks(book)}</div></div>
+        <div class="tline"><button type="button" class="tb" data-reviews="${safe}">Ratings &amp; reviews</button>${notes && notes.style.display === 'none' ? `<button type="button" class="tb" data-notes="${safe}">Add notes</button>` : ''}</div>
+        <div class="reviews" aria-live="polite"></div>`;
+      card.querySelector('.min-w-0').appendChild(panel);
+    });
+  }
+  // Public ratings shown in place; written reviews open on their own sites.
+  async function showReviews(book, out) {
+    const q = encodeURIComponent(`${book.title} ${book.author || ''}`.trim());
+    const title = encodeURIComponent(book.title), author = encodeURIComponent(book.author || '');
+    out.textContent = 'Looking up ratings…';
+    const get = async url => (await fetch(url)).json();
+    const found = [];
+    try { const d = (await get(`https://openlibrary.org/search.json?title=${title}&author=${author}&limit=1&fields=ratings_average,ratings_count`)).docs?.[0]; if (d?.ratings_count) found.push(['Open Library', d.ratings_average, d.ratings_count]); } catch (_) {}
+    try { const v = (await get(`https://www.googleapis.com/books/v1/volumes?q=intitle:${title}+inauthor:${author}&maxResults=5`)).items?.map(i => i.volumeInfo).find(i => i.ratingsCount); if (v) found.push(['Google Books', v.averageRating, v.ratingsCount]); } catch (_) {}
+    out.innerHTML = (found.length ? found.map(([n, avg, count]) => `<div><b>${Number(avg).toFixed(1)} ★</b> ${n} (${Number(count)} ratings)</div>`).join('') : '<div>No public ratings found.</div>')
+      + `<div class="tline links"><span>Read reviews:</span><a target="_blank" rel="noopener" href="https://www.goodreads.com/search?q=${q}">Goodreads</a><a target="_blank" rel="noopener" href="https://app.thestorygraph.com/browse?search_term=${q}">StoryGraph</a></div>`;
+  }
+  const draw = renderRankedList;
+  renderRankedList = function () { draw.apply(this, arguments); decorate(); };
+
+  function transferDialog(id) {
+    const others = state.lists.filter(l => l.id !== getActiveList().id);
+    if (!others.length) return showToast('Create a second list first.');
+    show(`<h2 class="font-serif text-2xl font-semibold">Move or copy</h2><p style="margin:10px 0"><select id="to-list" class="tb" style="width:100%">${others.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}${l.type === 'tbr' ? ' (TBR)' : ''}</option>`).join('')}</select></p><div class="tline"><button class="tb main" data-do="move" data-id="${escapeHtml(id)}">Move</button><button class="tb main" data-do="copy" data-id="${escapeHtml(id)}">Copy</button></div>`);
+  }
+  function transfer(id, mode) {
+    const from = getActiveList(), to = state.lists.find(l => l.id === el('to-list').value);
+    const i = from.books.findIndex(b => b.id === id);
+    if (i < 0 || !to) return;
+    const book = JSON.parse(JSON.stringify(from.books[i]));
+    if (mode === 'copy') book.id = uid('book'); else from.books.splice(i, 1);
+    if (!to.tiers.some(t => t.id === book.tier)) delete book.tier;
+    to.books.push(book);
+    pop.close(); saveState(); renderAll();
+    showToast(`${mode === 'move' ? 'Moved' : 'Copied'} to ${to.name}`);
+  }
+
+  let turn = 0;
+  let rankTab;
+  const openNotes = new Set();
+  function wheelDialog(ownedOnly = false) {
+    const books = getActiveList().books.filter(b => !ownedOnly || b.formats?.length);
+    show(`<h2 class="font-serif text-2xl font-semibold">Wheel of reads</h2><label class="tline"><input type="checkbox" id="owned-only" ${ownedOnly ? 'checked' : ''}> Only books I own</label><div style="text-align:center;font-size:22px;color:#9A442A">▼</div><canvas id="wheel" width="600" height="600" style="width:100%;max-width:300px;display:block;margin:auto;transition:transform 4s cubic-bezier(.15,.8,.2,1)"></canvas><p id="winner" aria-live="polite" style="text-align:center;margin:12px 0;font-weight:700;min-height:3em"></p><div style="text-align:center"><button class="tb main" id="spin">Spin</button></div>`);
+    const g = el('wheel').getContext('2d'), n = books.length, a = Math.PI * 2 / Math.max(1, n);
+    books.forEach((b, i) => {
+      g.save(); g.translate(300, 300); g.rotate(i * a - Math.PI / 2);
+      g.fillStyle = ['#9A442A', '#EAE5DC', '#1C1B18', '#C98A2B'][i === n - 1 && n % 4 === 1 ? 1 : i % 4];
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 296, 0, a); g.fill();
+      g.rotate(a / 2); g.fillStyle = g.fillStyle === '#eae5dc' ? '#1C1B18' : '#fff';
+      g.font = `600 ${n > 20 ? 16 : 22}px Inter, sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle';
+      g.fillText(b.title.length > 22 ? `${b.title.slice(0, 21)}…` : b.title, 280, 0);
+      g.restore();
+    });
+    turn = 0;
+    el('owned-only').onchange = e => wheelDialog(e.target.checked);
+    el('spin').onclick = () => {
+      if (!n) { el('winner').textContent = 'No books to spin yet.'; return; }
+      const pick = crypto.getRandomValues(new Uint32Array(1))[0] % n;
+      turn = Math.ceil(turn / 360) * 360 + 1800 + 360 - (pick + 0.5) * 360 / n;
+      el('winner').textContent = 'Spinning…'; el('spin').disabled = true;
+      el('wheel').style.transform = `rotate(${turn}deg)`;
+      const wheel = el('wheel'); // skip the popup if the wheel was closed mid-spin
+      setTimeout(() => { if (pop.open && wheel.isConnected) pickDialog(books[pick], ownedOnly); }, 4100);
+    };
+  }
+
+  function pickDialog(book, ownedOnly) {
+    const cover = /^(https?:|data:image)/.test(book.coverUrl || '') ? `<img src="${escapeHtml(book.coverUrl)}" alt="" onerror="this.remove()" style="width:120px;border-radius:10px;margin:0 auto 12px;display:block">` : '';
+    show(`<div style="text-align:center">${cover}<p class="tlabel">The wheel picked</p><h2 class="font-serif text-2xl font-semibold" style="margin:6px 0">${escapeHtml(book.title)}</h2><p>${escapeHtml(book.author || '')}</p></div>
+      <div class="tline links" style="justify-content:center;margin:14px 0">${storeLinks(book)}</div>
+      <div class="tline" style="justify-content:center"><button class="tb main" data-wheel="${ownedOnly ? 'owned' : ''}">Spin again</button><button class="tb" data-transfer="${escapeHtml(book.id)}">Move or copy</button></div>`);
+  }
+  function suggestions() {
+    const rated = state.lists.filter(l => l.type !== 'tbr' && l.id !== 'list_sample').flatMap(l => l.books).filter(b => typeof b.rating === 'number');
+    const average = (key, value) => { const m = value ? rated.filter(b => String(b[key] || '').toLowerCase() === value.toLowerCase()) : []; return m.length ? m.reduce((s, b) => s + b.rating, 0) / m.length : null; };
+    const books = getActiveList().books;
+    return books.map((book, i) => {
+      const author = average('author', book.author), genre = average('genre', book.genre), why = [];
+      let score = 1 - i / books.length;
+      if (author !== null) { score += (author - 3) * 2; if (author >= 3.5) why.push(`You’ve rated ${book.author} ${author.toFixed(2)} stars on average.`); }
+      if (genre !== null) { score += genre - 3; if (genre >= 3.5) why.push(`Your ${book.genre} reads average ${genre.toFixed(2)} stars.`); }
+      if (book.formats?.length) { score += 1; why.push(`You already own it (${book.formats.join(', ')}).`); }
+      if (!why.length) why.push(i === 0 ? 'It’s at the top of your TBR.' : `It’s number ${i + 1} on your TBR.`);
+      return { book, score, why: why.join(' ') };
+    }).sort((x, y) => y.score - x.score);
+  }
+  function suggestDialog(n) {
+    const all = suggestions();
+    if (!all.length) return showToast('Add some books first.');
+    const { book, why } = all[n % all.length];
+    show(`<h2 class="font-serif text-2xl font-semibold">${escapeHtml(book.title)}</h2><p>${escapeHtml(book.author || '')}</p><p style="margin:12px 0">${escapeHtml(why)}</p><div class="tline">${storeLinks(book)}</div><div class="tline" style="margin-top:12px"><button class="tb main" data-suggest="${n + 1}">Suggest another</button></div>`);
+  }
+
+  async function changeLibrary() {
+    const link = await askDialog({ title: 'Your library', message: 'On your library’s website, search for the word TEST, then paste that page’s link here.', label: 'Search link', ok: 'Save' });
+    if (link === null) return;
+    if (!/^https:\/\/.*TEST/i.test(link.trim())) return showToast('The link should start with https:// and contain TEST.');
+    state.library = { name: 'My library', url: link.trim().replace(/TEST/i, '{q}') };
+    saveState(); renderRankedList();
+  }
+  // the name field is short by default; library links are long
+  el('ask-input').maxLength = 300;
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-reviews],[data-notes],[data-type],[data-wheel],[data-suggest],[data-library],[data-transfer],[data-do],[data-close]');
+    if (!t) return;
+    const d = t.dataset;
+    if (d.reviews) showReviews(getActiveList().books.find(b => b.id === d.reviews), t.closest('.tbr-row').querySelector('.reviews'));
+    else if (d.notes) { openNotes.add(d.notes); const editor = el('thoughts-' + d.notes); editor.closest('.pt-1').style.display = ''; editor.focus(); t.remove(); }
+    else if (d.type) { getActiveList().type = d.type; saveState(); renderAll(); }
+    else if ('wheel' in d) wheelDialog(d.wheel === 'owned');
+    else if ('suggest' in d) suggestDialog(Number(d.suggest));
+    else if ('library' in d) changeLibrary();
+    else if (d.transfer) transferDialog(d.transfer);
+    else if (d.do) transfer(d.id, d.do);
+    else pop.close();
+  });
+  document.addEventListener('change', e => {
+    const id = e.target.dataset?.own;
+    if (!id) return;
+    const book = getActiveList().books.find(b => b.id === id);
+    const formats = new Set(book.formats || []);
+    formats[e.target.checked ? 'add' : 'delete'](e.target.value);
+    book.formats = [...formats];
+    saveState();
+  });
+  renderRankedList();
+})();
+</script>
 </body></html>
