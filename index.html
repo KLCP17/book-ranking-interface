@@ -4675,7 +4675,7 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
       box.insertAdjacentHTML('afterend', '<div id="shelf-view"></div>');
     }
     const options = [['rank', 'List order'], ['title', 'Title'], ['author', 'Author'], ['genre', 'Genre'], ['pubDate', 'Publication date'], ['rating', 'Rating'], ['read', 'Date read'], ['custom', 'Custom (drag books)']];
-    el('shelf-bar').innerHTML = bookShelf.toggles() + (state.shelfView ? `<select id="shelf-sort" aria-label="Arrange shelf by">${options.map(([v, t]) => `<option value="${v}" ${v === sortBy ? 'selected' : ''}>Arrange: ${t}</option>`).join('')}</select>` : '') + '<button type="button" class="tb" id="list-video">Shelf video</button>';
+    el('shelf-bar').innerHTML = bookShelf.toggles() + (state.shelfView ? `<select id="shelf-sort" aria-label="Arrange shelf by">${options.map(([v, t]) => `<option value="${v}" ${v === sortBy ? 'selected' : ''}>Arrange: ${t}</option>`).join('')}</select>` : '');
     box.style.display = state.shelfView ? 'none' : '';
     // Follow whatever the search box has left in the list.
     const books = [...box.querySelectorAll('article[data-rank-book]')].map(c => getActiveList().books.find(b => b.id === c.dataset.rankBook)).filter(Boolean).sort(SORTS[sortBy]);
@@ -4692,7 +4692,7 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
     const all = copies(key);
     if (!all.length) return;
     const first = k => all.find(b => b[k] !== undefined && b[k] !== null && b[k] !== '')?.[k] ?? '';
-    const fields = [['title', 'Title'], ['author', 'Author'], ['genre', 'Genre'], ['pubDate', 'Publication year'], ['rating', 'Rating (0–5)'], ['coverUrl', 'Cover image link']];
+    const fields = [['title', 'Title'], ['author', 'Author'], ['genre', 'Genre'], ['pubDate', 'Publication year'], ['rating', 'Rating (0–5)'], ['pages', 'Pages'], ['coverUrl', 'Cover image link']];
     const owned = new Set(all.flatMap(b => b.formats || []));
     pop().innerHTML = `<form id="lib-edit" style="display:grid;gap:8px"><h2 class="font-serif text-2xl font-semibold">Edit book</h2>${fields.map(([k, label]) => `<label style="font-size:12px">${label}<input name="${k}" value="${escapeHtml(String(first(k)))}" ${k === 'title' ? 'required' : ''} ${k === 'rating' ? 'type="number" min="0" max="5" step="0.25"' : ''} style="display:block;width:100%;font-size:16px;padding:8px 10px;border:1px solid #E4DFD5;border-radius:10px"></label>`).join('')}
       <div class="tline">${FORMATS.map(f => `<label><input type="checkbox" name="format" value="${f}" ${owned.has(f) ? 'checked' : ''}> ${f}</label>`).join('')}</div>
@@ -4708,7 +4708,7 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
       const statusChanged = [...e.target.querySelectorAll('[name=status]')].some(i => i.checked !== i.defaultChecked);
       all.forEach(book => {
         if (statusChanged) book.status = status;
-        changed.forEach(i => { book[i.name] = i.name !== 'rating' ? i.value.trim() : i.value === '' ? null : Math.round(Math.max(0, Math.min(5, Number(i.value))) * 4) / 4; });
+        changed.forEach(i => { book[i.name] = i.name === 'pages' ? Number(i.value) || 0 : i.name !== 'rating' ? i.value.trim() : i.value === '' ? null : Math.round(Math.max(0, Math.min(5, Number(i.value))) * 4) / 4; });
         if (formatsChanged) book.formats = [...formats, ...(book.formats || []).filter(f => !FORMATS.includes(f))];
       });
       pop().close(); saveState(); renderAll(); showToast('Book updated');
@@ -4753,6 +4753,7 @@ body.in-library #view-library { display: grid; }
       const key = keyOf(book);
       const item = map.get(key) || { key, title: book.title, author: book.author || '', genre: '', year: '', rating: null, cover: '', formats: new Set(), status: new Set(), lists: new Set(), direct: false };
       item.genre ||= book.genre || '';
+      item.pages ||= book.pages || 0;
       item.year ||= String(book.pubDate || '').slice(0, 4);
       if (String(book.dateFinished || '') > (item.read || '')) item.read = String(book.dateFinished);
       item.cover ||= /^(https?:|data:image)/.test(book.coverUrl || '') ? book.coverUrl : '';
@@ -4982,7 +4983,7 @@ body.in-library #view-library { display: grid; }
     const sizeKey = `size:${plain(book.title)}:${plain(book.author)}`;
     want(sizeKey, () => size(book));
     if (url) want(`col:${url}`, () => coverColour(url));
-    const info = cache[sizeKey] || {}, rgb = url && cache[`col:${url}`];
+    const info = { ...cache[sizeKey], ...(book.pages ? { pages: book.pages, thick: 0 } : {}) }, rgb = url && cache[`col:${url}`];
     // One scale for both sides (10.5px per cm), so the proportions match a real book.
     const PX = 10.5;
     const thick = info.thick || (info.pages ? info.pages * 0.0065 + 0.4 : 2.4);
@@ -5005,7 +5006,7 @@ body.in-library #view-library { display: grid; }
   renderRankedList = function () {
     draw.apply(this, arguments);
     el('ranked-list-container').querySelectorAll('article[data-rank-book]').forEach(card => {
-      if (card.querySelector('.status-row')) return;
+      if (getActiveList().type !== 'tbr' || card.querySelector('.status-row')) return;
       const book = getActiveList().books.find(b => b.id === card.dataset.rankBook);
       if (!book) return;
       card.querySelector('.min-w-0').insertAdjacentHTML('beforeend', `<div class="status-row tbr-row" style="border:0;padding:0;margin-top:8px"><div class="tline">${STATUS.map(s => `<label class="chip"><input type="checkbox" data-status="${escapeHtml(book.id)}" value="${s}" ${book.status?.includes(s) ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div></div>`);
@@ -5285,6 +5286,324 @@ body.in-library #view-library { display: grid; }
   if (plainType) el('wrapped-shelf').className = plainType.className;
   document.addEventListener('click', e => { if (e.target.closest('#list-video, #wrapped-shelf')) openVideo(listSource()); });
   renderRankedList();
+})();
+</script>
+<style>
+#story { margin: auto; width: min(94vw, 420px); max-height: 96vh; padding: 12px; border: 0; border-radius: 20px; background: #17110d; color: #fff; }
+#story::backdrop { background: rgba(0,0,0,.75); }
+#story { overflow-y: auto; }
+.story-text { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; } .story-text input { display: block; width: 100%; font-size: 16px; padding: 6px 8px; border-radius: 8px; color: #1C1B18; }
+.story-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; font-size: 13px; }
+#story canvas, #story-map { width: 100%; aspect-ratio: 9/16; max-height: 58vh; object-fit: contain; display: block; margin: 8px auto; border-radius: 14px; cursor: pointer; }
+#story .bars { display: flex; gap: 4px; } #story .bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); } #story .bars i.on { background: #fff; }
+#story .tline { justify-content: space-between; }
+</style>
+<dialog id="story" aria-label="Reading statistics story"></dialog>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const get = async url => (await fetch(url)).json();
+  async function facts(book) {
+    const d = await get(`https://openlibrary.org/search.json?title=${encodeURIComponent(book.title)}&author=${encodeURIComponent(book.author || '')}&limit=1&fields=number_of_pages_median,first_publish_year,place`);
+    const doc = d.docs?.[0] || {};
+    let pages = doc.number_of_pages_median || 0;
+    if (!pages) {
+      try { pages = (await get(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(`intitle:${book.title} inauthor:${book.author || ''}`)}&maxResults=5`)).items?.map(i => i.volumeInfo.pageCount).find(Boolean) || 0; } catch (_) {}
+    }
+    return { pages, year: String(doc.first_publish_year || ''), setting: (doc.place || []).slice(0, 3).join('; ') };
+  }
+
+  // ----- Pages, setting and ownership in the Edit Book window -----
+  const anchor = el('book-rating-input').closest('.grid') || el('book-rating-input').parentElement;
+  anchor.insertAdjacentHTML('afterend', `<div id="book-extra" style="display:grid;gap:10px">
+    <div style="display:grid;grid-template-columns:1fr 2fr;gap:12px">
+      <label class="tlabel">Pages<input id="book-pages-input" type="number" min="1" max="20000" inputmode="numeric" class="w-full px-3 py-2 rounded-xl bg-paper border border-line text-sm"></label>
+      <label class="tlabel">Where it’s set<input id="book-setting-input" placeholder="e.g., Toronto; Lagos" class="w-full px-3 py-2 rounded-xl bg-paper border border-line text-sm"></label></div>
+    <div class="tline">${STATUS.map(s => `<label class="chip"><input type="checkbox" class="book-status-cb" value="${s}"><span>${s}</span></label>`).join('')}</div></div>`);
+  const current = () => getActiveList().books.find(b => b.id === el('book-edit-id').value);
+  let request = 0;
+  async function fill() {
+    const title = el('book-title-input').value.trim(), author = el('book-author-input').value.trim(), id = ++request;
+    if (!title) return;
+    try {
+      const found = await facts({ title, author });
+      if (id !== request) return;
+      [['pages', found.pages], ['setting', found.setting]].forEach(([k, v]) => {
+        const input = el(`book-${k}-input`);
+        if (v && (!input.value || input.dataset.auto)) { input.value = v; input.dataset.auto = '1'; }
+      });
+    } catch (_) {}
+  }
+  const open = openBookModal;
+  openBookModal = function (bookId = null) {
+    open.apply(this, arguments);
+    const book = bookId ? current() : null;
+    request++;
+    ['pages', 'setting'].forEach(k => { const input = el(`book-${k}-input`); input.value = book?.[k] || ''; delete input.dataset.auto; });
+    document.querySelectorAll('.book-status-cb').forEach(c => { c.checked = !!book?.status?.includes(c.value); });
+    if (book && (!book.pages || !book.setting)) fill();
+  };
+  el('book-extra').addEventListener('input', e => delete e.target.dataset.auto);
+  ['book-title-input', 'book-author-input'].forEach(id => el(id).addEventListener('change', fill));
+  const save = saveBookForm;
+  saveBookForm = function (event) {
+    const editing = el('book-edit-id').value, before = new Set(getActiveList().books.map(b => b.id));
+    const extra = { pages: Number(el('book-pages-input').value) || 0, setting: el('book-setting-input').value.trim(), status: [...document.querySelectorAll('.book-status-cb:checked')].map(c => c.value) };
+    save.apply(this, arguments);
+    const book = getActiveList().books.find(b => editing ? b.id === editing : !before.has(b.id));
+    if (!book) return;
+    Object.assign(book, extra);
+    saveState(); renderAll();
+    if (!book.pages) facts(book).then(f => { book.pages ||= f.pages; book.setting ||= f.setting; saveState(); }).catch(() => {});
+  };
+
+  // ----- The stats story -----
+  const GEO = 'place_points_v1';
+  let points = {};
+  try { points = JSON.parse(localStorage.getItem(GEO)) || {}; } catch (_) {}
+  async function locate(name) {
+    const clean = name.replace(/\(.*?\)/g, '').split(',')[0].trim();
+    if (!(clean in points)) {
+      const d = await get(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=coordinates&redirects=1&titles=${encodeURIComponent(clean)}`);
+      const c = Object.values(d.query?.pages || {})[0]?.coordinates?.[0];
+      points[clean] = c ? [c.lat, c.lon] : null;
+      try { localStorage.setItem(GEO, JSON.stringify(points)); } catch (_) {}
+    }
+    return points[clean] && { name: clean, at: points[clean] };
+  }
+  const leaflet = () => window.L ? Promise.resolve() : new Promise((ok, no) => {
+    document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">');
+    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s);
+  });
+  const BIRTHS = 'author_birth_v1';
+  let births = {};
+  try { births = JSON.parse(localStorage.getItem(BIRTHS)) || {}; } catch (_) {}
+  async function birthYear(name) {
+    if (!(name in births)) {
+      const docs = (await get(`https://openlibrary.org/search/authors.json?q=${encodeURIComponent(name)}&limit=5`)).docs || [];
+      const best = docs.filter(d => d.birth_date).sort((a, b) => (b.work_count || 0) - (a.work_count || 0))[0];
+      births[name] = Number(String(best?.birth_date || '').match(/\d{4}/)?.[0]) || 0;
+      try { localStorage.setItem(BIRTHS, JSON.stringify(births)); } catch (_) {}
+    }
+    return births[name];
+  }
+
+  function slides(books, name) {
+    const n = v => Math.round(v).toLocaleString();
+    const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+    const year = b => parseInt(b.pubDate, 10);
+    const count = values => Object.entries(values.reduce((m, v) => (v !== '' && v != null && (m[v] = (m[v] || 0) + 1), m), {}));
+    const top = values => count(values).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const cover = b => /^(https?:|data:image)/.test(b.coverUrl || '') ? b.coverUrl : '';
+    const paged = books.filter(b => b.pages > 0).sort((a, b) => b.pages - a.pages);
+    const dated = books.filter(year).sort((a, b) => year(a) - year(b));
+    const rated = books.filter(b => typeof b.rating === 'number').sort((a, b) => b.rating - a.rating);
+    const aged = books.map(b => ({ b, age: year(b) - births[b.author] })).filter(x => births[x.b.author] && x.age > 10 && x.age < 110).sort((a, b) => a.age - b.age);
+    const pages = paged.reduce((s, b) => s + b.pages, 0);
+    const out = [];
+    const add = (id, label, kicker, big, sub, extra = {}) => out.push({ id, label, kicker, big: String(big), sub, ...extra });
+    add('books', 'Books read', 'Your reading story', n(books.length), `books in ${name}`, { images: books.map(cover).filter(Boolean).slice(0, 6) });
+    if (pages) {
+      add('pages', 'Pages', 'You turned', n(pages), `pages, across ${paged.length} books with page counts`);
+      add('words', 'Words', 'That’s roughly', n(pages * 275), 'words, at about 275 a page');
+      add('hours', 'Reading hours', 'Time well spent', `${n(pages / 40)} hrs`, 'at about 40 pages an hour');
+      add('length', 'Average length', 'Your average read', n(pages / paged.length), 'pages per book');
+      const cm = paged.reduce((s, b) => s + b.pages * 0.0065 + 0.4, 0);
+      add('tower', 'Book tower', 'Stacked up, they’d reach', `${n(cm)} cm`, 'estimated from page counts', { tower: paged.length });
+      add('longest', 'Longest book', 'Your longest read', paged[0].title, `${n(paged[0].pages)} pages`, { images: [cover(paged[0])] });
+      add('shortest', 'Shortest book', 'Short and sweet', paged.at(-1).title, `${n(paged.at(-1).pages)} pages`, { images: [cover(paged.at(-1))] });
+    }
+    if (dated.length) {
+      add('avgyear', 'Average publication year', 'Your average book came out in', Math.round(mean(dated.map(year))), `across ${dated.length} books`);
+      add('decades', 'Decades', 'Your reading time machine', `${Math.floor(year(dated.at(-1)) / 10) * 10}s`, 'newest decade on your shelf', { bars: count(dated.map(b => `${Math.floor(year(b) / 10) * 10}s`)).sort().slice(-8) });
+      add('oldest', 'Oldest book', 'You went way back', dated[0].title, `published ${dated[0].pubDate}`, { images: [cover(dated[0])] });
+      add('newest', 'Newest book', 'Hot off the press', dated.at(-1).title, `published ${dated.at(-1).pubDate}`, { images: [cover(dated.at(-1))] });
+    }
+    if (aged.length) {
+      add('age', 'Average author age', 'Your authors were, on average,', Math.round(mean(aged.map(x => x.age))), `years old at publication (${aged.length} books)`, { bars: count(aged.map(x => `${Math.floor(x.age / 10) * 10}s`)).sort() });
+      add('young', 'Youngest author', 'Youngest at publication', aged[0].b.author, `about ${aged[0].age}, for ${aged[0].b.title}`, { author: aged[0].b.author });
+      add('elder', 'Oldest author', 'Most seasoned', aged.at(-1).b.author, `about ${aged.at(-1).age}, for ${aged.at(-1).b.title}`, { author: aged.at(-1).b.author });
+    }
+    const authors = top(books.map(b => b.author)), genres = top(books.map(b => b.genre));
+    if (authors.length) add('author', 'Top author', 'Most read author', authors[0][0], `${authors[0][1]} of your books`, { author: authors[0][0], bars: authors });
+    if (genres.length) add('genre', 'Genres', 'Your top genre', genres[0][0], `${count(books.map(b => b.genre)).length} genres explored`, { bars: genres });
+    const months = count(books.map(b => String(b.dateFinished || '').slice(0, 7))).filter(m => m[0].length === 7).sort();
+    if (months.length) {
+      const label = m => new Date(`${m}-15`).toLocaleString('en', { month: 'short', year: '2-digit' });
+      const best = [...months].sort((a, b) => b[1] - a[1])[0];
+      add('months', 'Books by month', 'Your biggest month', label(best[0]), `${best[1]} finished`, { bars: months.slice(-12).map(m => [label(m[0]), m[1]]) });
+    }
+    if (rated.length) {
+      add('favourite', 'Favourite', 'Your favourite', rated[0].title, `${formatStars(rated[0].rating)} ★`, { images: [cover(rated[0])] });
+      add('ratings', 'Average rating', 'You rated, on average,', `${mean(rated.map(b => b.rating)).toFixed(2)} ★`, 'how your stars spread', { bars: [1, 2, 3, 4, 5].map(s => [`${s}★`, rated.filter(b => Math.max(1, Math.ceil(b.rating)) === s).length]) });
+    }
+    return out;
+  }
+
+  // ----- Drawing -----
+  const pictures = {};
+  async function prepare(slide) {
+    const urls = [...(slide.images || [])];
+    if (slide.author) urls.push(await fetchAuthorPortraitUrl(slide.author).catch(() => null));
+    slide.pics = (await Promise.all(urls.filter(Boolean).map(u => pictures[u] ||= loadCorsImage(u)))).filter(Boolean);
+  }
+  function write(g, text, y, size, serif, color, width = 920, x = 540) {
+    g.font = `${serif ? 700 : 500} ${size}px ${serif ? 'Newsreader, Georgia, serif' : 'Inter, sans-serif'}`; g.fillStyle = color; g.textAlign = 'center';
+    const lines = [''];
+    String(text).split(' ').forEach(w => { const next = `${lines.at(-1)} ${w}`.trim(); if (g.measureText(next).width > width && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = next; });
+    lines.forEach((line, k) => g.fillText(line, x, y + k * size * 1.15, width));
+    return y + lines.length * size * 1.15;
+  }
+  function paint(canvas, slide, i, ms) {
+    const g = canvas.getContext('2d'), [a, b] = [['#9A442A', '#2E1C11'], ['#24412F', '#0F1F16'], ['#173B57', '#08182A'], ['#46264F', '#1D0E24'], ['#8A6A1F', '#33260A']][i % 5];
+    const ease = (from, len = 800) => 1 - (1 - Math.max(0, Math.min(1, (ms - from) / len))) ** 3;
+    const bg = g.createLinearGradient(0, 0, 1080, 1920); bg.addColorStop(0, a); bg.addColorStop(1, b);
+    g.fillStyle = bg; g.fillRect(0, 0, 1080, 1920);
+    g.fillStyle = 'rgba(255,255,255,.06)';
+    for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(150 + k * 420 + Math.sin(ms / 900 + k) * 30, 330 + k * 620, 260 - k * 40, 0, 7); g.fill(); }
+    write(g, state.storyHeader ?? 'My Reading Wrapped', 130, 46, true, '#fff');
+    write(g, state.storyFooter ?? 'In My Particular Order', 1840, 34, true, 'rgba(255,255,255,.65)');
+    if (slide.tiles) {
+      const tiles = slide.tiles, cols = tiles.length > 4 ? 2 : 1, rows = Math.ceil(tiles.length / cols), h = Math.min(260, 1460 / Math.max(1, rows));
+      write(g, 'The summary', 260, 64, true, '#F2D59B');
+      tiles.forEach((t, k) => {
+        const w = 960 / cols, x = 60 + (k % cols) * w, y = 320 + Math.floor(k / cols) * h;
+        g.globalAlpha = ease(k * 160);
+        g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(x + 8, y + 8, w - 16, h - 16);
+        g.font = '700 60px Newsreader, Georgia, serif';
+        const size = Math.max(26, Math.min(h * .3, 60 * (w - 60) / Math.max(1, g.measureText(t.big).width)));
+        write(g, t.label, y + h * .3, Math.min(30, h * .18), false, '#F2D59B', w - 40, x + w / 2);
+        g.font = `700 ${size}px Newsreader, serif`; g.fillStyle = '#fff'; g.fillText(t.big, x + w / 2, y + h * .72, w - 40);
+        g.globalAlpha = 1;
+      });
+      return;
+    }
+    g.globalAlpha = ease(0);
+    const y0 = write(g, slide.kicker, 300, 48, false, '#F2D59B');
+    const number = /^[\d,]+$/.test(slide.big) && slide.id !== 'avgyear' ? Math.round(Number(slide.big.replace(/,/g, '')) * ease(100, 1600)).toLocaleString() : slide.big;
+    let y = write(g, number, y0 + 130, slide.big.length > 12 ? 90 : 190, true, '#fff');
+    y = write(g, slide.sub, y + 10, 42, false, 'rgba(255,255,255,.85)') + 30;
+    g.globalAlpha = 1;
+    const pics = slide.pics || [], chartTop = slide.bars ? 1240 : 1740;
+    if (pics.length) {
+      const round = !!slide.author, cols = Math.min(3, pics.length), rows = Math.ceil(pics.length / cols);
+      const h = Math.min((chartTop - y - 30) / rows, pics.length === 1 ? 760 : 420), w = round ? h : Math.min(h * 2 / 3, 300);
+      pics.forEach((img, k) => {
+        const e = ease(500 + k * 150), x = 540 + (k % cols - (cols - 1) / 2) * (w + 30) - w / 2, top = y + Math.floor(k / cols) * h + (1 - e) * 250;
+        g.save(); g.globalAlpha = e;
+        if (round) { g.beginPath(); g.arc(x + w / 2, top + h / 2, h / 2 - 10, 0, 7); g.clip(); }
+        drawImageCover(g, img, x, top + 10, w, h - 20); g.restore();
+      });
+    }
+    if (slide.bars) {
+      const max = Math.max(...slide.bars.map(x => x[1]), 1), w = 920 / slide.bars.length, base = 1720;
+      const height = Math.min(560, base - (pics.length ? chartTop : y) - 60);
+      slide.bars.forEach(([label, v], k) => {
+        const h = v / max * height * ease(600 + k * 100), x = 80 + k * w;
+        g.fillStyle = '#F2D59B'; g.fillRect(x + w * .12, base - h, w * .76, h);
+        write(g, v, base - h - 16, 32, false, '#fff', w, x + w / 2);
+        write(g, String(label).length > 14 ? `${String(label).slice(0, 13)}…` : label, base + 42, Math.max(20, Math.min(30, w / 5)), false, '#fff', w - 6, x + w / 2);
+      });
+    } else if (slide.tower) {
+      const total = Math.min(slide.tower, 60), h = Math.min(24, (1720 - y - 20) / total);
+      for (let k = 0; k < total; k++) {
+        const e = ease(500 + k * 40, 500);
+        if (!e) continue;
+        g.fillStyle = ['#F2D59B', '#EAE5DC', '#C98A2B', '#D96C4B'][k % 4];
+        g.fillRect(390 + (k * 37 % 50) - 25, 1720 - (k + 1) * h - (1 - e) * 400, 300 - (k * 53 % 60), h - 3);
+      }
+    }
+  }
+  const download = (url, name) => { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); };
+
+  async function openStory() {
+    const list = getActiveList(), books = list.books, box = el('story');
+    if (!books.length) return showToast('Add some books first.');
+    box.innerHTML = '<p id="story-wait" aria-live="polite" style="padding:32px;text-align:center">Gathering details…</p><div class="tline" style="justify-content:center"><button class="tb" id="story-close">Close</button></div>';
+    el('story-close').onclick = () => box.close();
+    box.showModal();
+    const wait = t => { const w = el('story-wait'); if (w) w.textContent = t; };
+    for (const [k, book] of books.entries()) {
+      if (!box.open) return;
+      wait(`Gathering details… ${k + 1} of ${books.length}`);
+      if (!book.factsChecked && (!book.pages || !book.setting || !book.pubDate)) {
+        try { const f = await facts(book); book.pages ||= f.pages; book.setting ||= f.setting; book.pubDate ||= f.year; book.factsChecked = true; saveState(); } catch (_) {}
+      }
+      if (book.author) { try { await birthYear(book.author); } catch (_) {} }
+    }
+    const places = new Map();
+    for (const [k, book] of books.entries()) {
+      if (!box.open) return;
+      wait(`Mapping settings… ${k + 1} of ${books.length}`);
+      for (const name of String(book.setting || '').split(';').map(x => x.trim()).filter(Boolean)) {
+        try {
+          const p = await locate(name);
+          if (p) { const pin = places.get(p.name) || { ...p, titles: [] }; pin.titles.push(book.title); places.set(p.name, pin); break; }
+        } catch (_) {}
+      }
+    }
+    if (!box.open) return;
+    const stats = slides(books, list.name);
+    const deck = [...stats, { map: true }, { id: 'summary', label: 'Summary' }];
+    let i = 0, map, run = 0;
+    const show = async next => {
+      i = Math.max(0, Math.min(deck.length - 1, next));
+      const id = ++run, slide = deck[i], summary = slide.id === 'summary';
+      map?.remove(); map = null;
+      const hidden = () => new Set(state.statsOff || []);
+      const tiles = () => stats.filter(s => !hidden().has(s.id));
+      box.innerHTML = `<div class="bars">${deck.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>${slide.map ? `<h2 class="font-serif text-xl">Where your books took you</h2><div id="story-map"></div><p style="font-size:12px">${places.size ? 'Tap a pin to see the books.' : 'No settings found yet. Add “Where it’s set” in Edit Book.'}</p>` : '<canvas width="1080" height="1920" role="img"></canvas>'}
+        <div class="tline"><button class="tb" data-go="-1" ${i ? '' : 'disabled'}>Back</button><button class="tb main" data-go="1" ${i < deck.length - 1 ? '' : 'disabled'}>Next</button><button class="tb" id="story-close">Close</button></div>
+        ${slide.map ? '' : `<div class="tline" style="margin-top:8px"><button class="tb" id="story-save">Save image</button><button class="tb main" id="story-video">Export video</button></div><p id="story-msg" aria-live="polite" style="font-size:12px"></p>
+        <div class="story-text"><label>Header<input id="story-header" maxlength="40" value="${escapeHtml(state.storyHeader ?? 'My Reading Wrapped')}"></label><label>Footer<input id="story-footer" maxlength="50" value="${escapeHtml(state.storyFooter ?? 'In My Particular Order')}"></label></div>`}
+        ${summary ? `<fieldset class="story-picks"><legend>Include in summary</legend>${stats.map(s => `<label><input type="checkbox" value="${s.id}" ${hidden().has(s.id) ? '' : 'checked'}> ${s.label}</label>`).join('')}</fieldset>` : ''}`;
+      box.querySelectorAll('[data-go]').forEach(btn => { btn.onclick = () => show(i + Number(btn.dataset.go)); });
+      el('story-close').onclick = () => box.close();
+      if (slide.map) {
+        leaflet().then(() => {
+          if (id !== run) return;
+          map = L.map('story-map', { worldCopyJump: true }).setView([25, 0], 1);
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);
+          places.forEach(p => L.circleMarker(p.at, { radius: 8, color: '#fff', weight: 2, fillColor: '#9A442A', fillOpacity: 1 }).bindPopup(`<b>${escapeHtml(p.name)}</b><br>${p.titles.map(escapeHtml).join('<br>')}`).addTo(map));
+        }).catch(() => { el('story-map').textContent = [...places.values()].map(p => p.name).join(', ') || 'The map could not load.'; });
+        return;
+      }
+      const canvas = box.querySelector('canvas');
+      canvas.setAttribute('aria-label', summary ? 'Summary of your reading statistics' : `${slide.kicker} ${slide.big} ${slide.sub}`);
+      if (summary) slide.tiles = tiles(); else await prepare(slide);
+      await document.fonts.ready;
+      if (id !== run) return;
+      let start = performance.now(), recorder;
+      const length = summary ? 8000 : 6000, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const step = now => {
+        if (id !== run || !box.open) { if (recorder?.state === 'recording') { recorder.onstop = null; recorder.stop(); } return; }
+        const ms = Math.max(0, now - start);
+        paint(canvas, slide, i, still && !recorder ? length : ms);
+        if (recorder?.state === 'recording' && ms >= length) recorder.stop();
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+      const file = `reading-${slide.id}`;
+      el('story-save').onclick = () => { paint(canvas, slide, i, length); download(canvas.toDataURL(), `${file}.png`); };
+      el('story-video').onclick = () => {
+        if (!window.MediaRecorder || !canvas.captureStream) return void (el('story-msg').textContent = 'This browser can’t record video. Try Chrome or Safari.');
+        const type = ['video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)), chunks = [], button = el('story-video');
+        start = performance.now();
+        recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 8e6 });
+        recorder.ondataavailable = e => chunks.push(e.data);
+        recorder.onstop = () => { download(URL.createObjectURL(new Blob(chunks, { type })), `${file}.${type.split('/')[1]}`); button.disabled = false; el('story-msg').textContent = 'Video saved.'; };
+        recorder.start(); button.disabled = true;
+        el('story-msg').textContent = `Recording ${length / 1000} seconds. Stay on this slide.`;
+      };
+      ['header', 'footer'].forEach(k => { el(`story-${k}`).oninput = e => { state[k === 'header' ? 'storyHeader' : 'storyFooter'] = e.target.value; saveState(); }; });
+      box.querySelectorAll('.story-picks input').forEach(c => { c.onchange = () => { const off = hidden(); off[c.checked ? 'delete' : 'add'](c.value); state.statsOff = [...off]; saveState(); slide.tiles = tiles(); start = performance.now(); }; });
+    };
+    box.onkeydown = e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'ArrowRight') show(i + 1); if (e.key === 'ArrowLeft') show(i - 1); };
+    show(0);
+  }
+  const shelfType = el('wrapped-shelf');
+  shelfType?.insertAdjacentHTML('afterend', `<button type="button" id="wrapped-story" class="${shelfType.className}">Reading Stats</button>`);
+  el('wrapped-story')?.addEventListener('click', openStory);
 })();
 </script>
 </body></html>
