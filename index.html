@@ -4664,6 +4664,8 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
     genre: text('genre'),
     pubDate: (a, b) => String(b.pubDate || '0').localeCompare(String(a.pubDate || '0')),
     rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
+    read: (a, b) => String(b.dateFinished || '').localeCompare(String(a.dateFinished || '')),
+    custom: (a, b) => { const order = getActiveList().shelfOrder || [], at = x => (order.indexOf(keyOf(x)) + 1) || 1e9; return at(a) - at(b); },
   };
   let sortBy = 'rank';
   function renderList() {
@@ -4672,11 +4674,12 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
       box.insertAdjacentHTML('beforebegin', '<div id="shelf-bar" class="seg-row"></div>');
       box.insertAdjacentHTML('afterend', '<div id="shelf-view"></div>');
     }
-    const options = [['rank', 'List order'], ['title', 'Title'], ['author', 'Author'], ['genre', 'Genre'], ['pubDate', 'Publication date'], ['rating', 'Rating']];
-    el('shelf-bar').innerHTML = bookShelf.toggles() + (state.shelfView ? `<select id="shelf-sort" aria-label="Arrange shelf by">${options.map(([v, t]) => `<option value="${v}" ${v === sortBy ? 'selected' : ''}>Arrange: ${t}</option>`).join('')}</select>` : '');
+    const options = [['rank', 'List order'], ['title', 'Title'], ['author', 'Author'], ['genre', 'Genre'], ['pubDate', 'Publication date'], ['rating', 'Rating'], ['read', 'Date read'], ['custom', 'Custom (drag books)']];
+    el('shelf-bar').innerHTML = bookShelf.toggles() + (state.shelfView ? `<select id="shelf-sort" aria-label="Arrange shelf by">${options.map(([v, t]) => `<option value="${v}" ${v === sortBy ? 'selected' : ''}>Arrange: ${t}</option>`).join('')}</select>` : '') + '<button type="button" class="tb" id="list-video">Shelf video</button>';
     box.style.display = state.shelfView ? 'none' : '';
     // Follow whatever the search box has left in the list.
     const books = [...box.querySelectorAll('article[data-rank-book]')].map(c => getActiveList().books.find(b => b.id === c.dataset.rankBook)).filter(Boolean).sort(SORTS[sortBy]);
+    el('shelf-view').classList.toggle('dragsort', sortBy === 'custom');
     bookShelf.animate(el('shelf-view'), () => { el('shelf-view').innerHTML = state.shelfView && books.length ? bookShelf.html(books) : ''; });
   }
   const draw = renderRankedList;
@@ -4751,6 +4754,7 @@ body.in-library #view-library { display: grid; }
       const item = map.get(key) || { key, title: book.title, author: book.author || '', genre: '', year: '', rating: null, cover: '', formats: new Set(), status: new Set(), lists: new Set(), direct: false };
       item.genre ||= book.genre || '';
       item.year ||= String(book.pubDate || '').slice(0, 4);
+      if (String(book.dateFinished || '') > (item.read || '')) item.read = String(book.dateFinished);
       item.cover ||= /^(https?:|data:image)/.test(book.coverUrl || '') ? book.coverUrl : '';
       if (typeof book.rating === 'number') item.rating ??= book.rating;
       (book.formats || []).forEach(f => item.formats.add(f));
@@ -4770,6 +4774,8 @@ body.in-library #view-library { display: grid; }
     author: (a, b) => surnameKey(a.author).localeCompare(surnameKey(b.author)),
     genre: (a, b) => (a.genre || '~').localeCompare(b.genre || '~'),
     year: (a, b) => (b.year || '0').localeCompare(a.year || '0'),
+    read: (a, b) => (b.read || '').localeCompare(a.read || ''),
+    custom: (a, b) => { const order = state.libraryOrder || [], at = x => (order.indexOf(x.key) + 1) || 1e9; return at(a) - at(b); },
     rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
   };
   const GROUPS = {
@@ -4788,6 +4794,8 @@ body.in-library #view-library { display: grid; }
     const sort = SORTS[el('lib-sort').value], group = GROUPS[el('lib-group').value];
     const all = inventory();
     const shown = all.filter(b => [b.title, b.author, b.genre, ...b.formats, ...b.status].join(' ').toLowerCase().includes(query)).sort((a, b) => sort(a, b) || SORTS.title(a, b));
+    window.librarySorted = shown;
+    el('lib-results').classList.toggle('dragsort', el('lib-sort').value === 'custom');
     const groups = new Map();
     shown.forEach(b => group(b).forEach(name => (groups.get(name) || groups.set(name, []).get(name)).push(b)));
     const row = b => `<div class="lib-item">${b.cover ? `<img src="${escapeHtml(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<div style="min-width:0;flex:1"><b>${escapeHtml(b.title)}</b>${escapeHtml([b.author, b.genre, b.year].filter(Boolean).join(' · '))}<div>${escapeHtml([b.rating === null ? '' : `${formatStars(b.rating)} ★`, [...b.status].join(', '), [...b.formats].join(', '), [...b.lists].join(', ')].filter(Boolean).join(' · '))}</div></div><button type="button" class="tb" data-lib-edit="${escapeHtml(b.key)}">Edit</button>${b.direct && !b.lists.size ? `<button type="button" class="tb" data-unshelve="${escapeHtml(b.key)}" aria-label="Remove from library">×</button>` : ''}</div>`;
@@ -4804,7 +4812,7 @@ body.in-library #view-library { display: grid; }
   const option = (v, t) => `<option value="${v}">${t}</option>`;
   view.innerHTML = `<form class="lib-box" id="lib-add"><b style="flex-basis:100%">Add a book to your library</b><input id="lib-title" placeholder="Title" aria-label="Title" required><input id="lib-author" placeholder="Author" aria-label="Author"><select id="lib-format" aria-label="Copy you own">${option('', 'No copy')}${['Hardcover', 'Paperback', 'Ebook', 'Audiobook'].map(f => option(f, f)).join('')}</select><button class="tb main">Add</button></form>
     <div class="lib-box"><input id="lib-search" type="search" placeholder="Search library" aria-label="Search library">
-      <select id="lib-sort" aria-label="Sort by">${option('title', 'Sort: Title')}${option('author', 'Sort: Author last name')}${option('genre', 'Sort: Genre')}${option('year', 'Sort: Newest')}${option('rating', 'Sort: Rating')}</select>
+      <select id="lib-sort" aria-label="Sort by">${option('title', 'Sort: Title')}${option('author', 'Sort: Author last name')}${option('genre', 'Sort: Genre')}${option('year', 'Sort: Newest')}${option('rating', 'Sort: Rating')}${option('read', 'Sort: Date read')}${option('custom', 'Sort: Custom (drag on shelf)')}</select>
       <select id="lib-group" aria-label="Group by">${option('none', 'No grouping')}${option('author', 'Group: Author')}${option('genre', 'Group: Genre')}${option('year', 'Group: Year')}${option('format', 'Group: Format')}${option('list', 'Group: List')}${option('ownership', 'Group: Ownership')}</select></div>
     <p id="lib-count" style="font-size:13px;color:#66625B"></p><div id="lib-toggles" class="seg-row"></div><div id="lib-results" style="display:grid;gap:8px"></div>`;
   document.querySelector('main').appendChild(view);
@@ -5050,6 +5058,206 @@ body.in-library #view-library { display: grid; }
     if (other) { other[step < 0 ? 'before' : 'after'](card); grip.focus(); saveOrder(); }
   });
   renderAll();
+})();
+</script>
+<style>
+.dragsort .vbook { touch-action: none; cursor: grab; }
+.vbook img { pointer-events: none; }
+#vid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; }
+#vid-form select, #vid-form input:not([type=checkbox]) { display: block; width: 100%; font-size: 16px; padding: 6px 8px; border: 1px solid #E4DFD5; border-radius: 10px; background: #fff; }
+.vbook.lifted { translate: 0 -14px; opacity: .85; }
+</style>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  // ----- Drag books into your own order -----
+  let drag, moved = false, justDragged = false;
+  function saveOrder(root) {
+    const shown = [...root.querySelectorAll('.vbook')].map(n => n.dataset.shelf);
+    const holder = root.id === 'shelf-view' ? getActiveList() : state;
+    const field = root.id === 'shelf-view' ? 'shelfOrder' : 'libraryOrder';
+    holder[field] = [...shown, ...(holder[field] || []).filter(k => !shown.includes(k))];
+    saveState();
+  }
+  document.addEventListener('pointerdown', e => {
+    const book = e.target.closest('.dragsort .vbook');
+    justDragged = false;
+    if (book) drag = { book, slot: book.parentElement, x: e.clientX, y: e.clientY };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag || (!moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7)) return;
+    moved = true; drag.book.classList.add('lifted');
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.slot');
+    if (!over || over === drag.slot || over.parentElement !== drag.slot.parentElement) return;
+    const box = over.getBoundingClientRect();
+    over[e.clientX > box.left + box.width / 2 ? 'after' : 'before'](drag.slot);
+  });
+  ['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => {
+    if (drag && moved) { drag.book.classList.remove('lifted'); saveOrder(drag.slot.closest('.dragsort')); justDragged = true; }
+    drag = null; moved = false;
+  }));
+  // A drag shouldn't also open the book.
+  window.addEventListener('click', e => { if (justDragged && e.target.closest('.vbook')) { e.stopPropagation(); justDragged = false; } }, true);
+  document.addEventListener('keydown', e => {
+    const book = e.target.closest?.('.dragsort .vbook'), step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!book || !step) return;
+    e.preventDefault();
+    const slot = book.parentElement, other = step < 0 ? slot.previousElementSibling : slot.nextElementSibling;
+    if (other) { other[step < 0 ? 'before' : 'after'](slot); book.focus(); saveOrder(slot.closest('.dragsort')); }
+  });
+
+  // ----- Shelf video: books drop onto shelves, then picks step forward -----
+  const W = 1080;
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const bounce = t => { const n = 7.5625, d = 2.75; if (t < 1 / d) return n * t * t; if (t < 2 / d) return n * (t -= 1.5 / d) * t + .75; if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + .9375; return n * (t -= 2.625 / d) * t + .984375; };
+  const TONES = ['#9A442A', '#24412F', '#173B57', '#46264F', '#8A6A1F', '#5C574F'];
+  let source;
+  const settings = () => ({ theme: 'midnight', format: '1920', seconds: 13, picks: 3, stats: true, ratings: true, footer: true, ...(state.videoOpts || {}) });
+
+  async function scene(o) {
+    const books = source.books, H = +o.format, area = H - 500;
+    const spines = books.map(b => {
+      const css = spineStyle(b, b.cover, TONES[[...b.title].reduce((n, c) => n + c.charCodeAt(0), 0) % TONES.length]);
+      const get = re => css.match(re)?.[1];
+      return { b, w: +get(/;width:(\d+)px/), h: +get(/;height:(\d+)px/), fill: get(/background-color:([^;]+)/), ink: get(/;color:([^;]+)/) };
+    });
+    // The largest scale at which every book fits between the heading and the footer.
+    let scale = 3, rows;
+    for (; scale > 0.3; scale -= 0.1) {
+      rows = [[]]; let x = 0;
+      spines.forEach(s => { if (x + s.w * scale > 940) { rows.push([]); x = 0; } s.x = 70 + x; s.row = rows.length - 1; rows[s.row].push(s); x += s.w * scale + 2; });
+      if (rows.length * (240 * scale + 44) <= area) break;
+    }
+    const rated = books.filter(b => typeof b.rating === 'number').sort((a, b) => b.rating - a.rating);
+    const best = (source.tbr ? books : rated).slice(0, +o.picks);
+    const covers = await Promise.all(best.map(b => b.cover ? loadCorsImage(b.cover) : null));
+    return { o, H, area, books, spines, rows, scale, best, covers };
+  }
+  function frame(g, s, ms) {
+    const { o, H } = s, T = WRAPPED_THEMES[o.theme] || WRAPPED_THEMES.midnight;
+    const total = o.seconds * 1000, drop = total * (s.best.length ? .54 : .78);
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, T.bgTop); bg.addColorStop(1, T.bgBottom);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = T.text;
+    g.font = '700 84px Newsreader, Georgia, serif'; g.fillText(o.title || source.title, W / 2, 150, W - 120);
+    if (o.stats) {
+      const count = Math.round(s.books.length * clamp(ms / drop));
+      const authors = new Set(s.books.map(b => b.author).filter(Boolean)).size;
+      g.font = '400 34px Inter, sans-serif'; g.fillStyle = T.accent;
+      g.fillText(`${count} ${count === 1 ? 'book' : 'books'} · ${authors} ${authors === 1 ? 'author' : 'authors'}`, W / 2, 235);
+    }
+    if (o.footer) { g.fillStyle = T.muted; g.font = '600 30px Newsreader, Georgia, serif'; g.fillText(o.footerText || state.footerText || 'In My Particular Order · 2026', W / 2, H - 80, W - 120); }
+    const rowH = 240 * s.scale + 44, top = 300 + Math.max(0, (s.area - s.rows.length * rowH) / 2);
+    s.rows.forEach((_, r) => {
+      const y = top + r * rowH + 240 * s.scale;
+      g.fillStyle = '#B9824F'; g.fillRect(40, y, 1000, 10); g.fillStyle = '#7A4E2C'; g.fillRect(40, y + 10, 1000, 18);
+    });
+    s.spines.forEach((p, i) => {
+      const t = clamp((ms - (i / s.spines.length) * (drop - 900)) / 900);
+      if (!t) return;
+      const w = p.w * s.scale, h = p.h * s.scale, floor = top + p.row * rowH + 240 * s.scale;
+      g.save();
+      g.globalAlpha = clamp(t * 4);
+      g.translate(p.x + w / 2, floor - h / 2 - (1 - bounce(t)) * 500);
+      g.rotate((1 - t) * (i % 2 ? .35 : -.35));
+      g.fillStyle = p.fill; g.fillRect(-w / 2, -h / 2, w, h);
+      g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(-w / 4, -h / 2, w / 5, h);
+      g.rotate(Math.PI / 2); g.fillStyle = p.ink;
+      g.font = `600 ${Math.max(8, Math.min(w * .48, 34))}px Newsreader, Georgia, serif`;
+      g.fillText(p.b.title, 0, 0, h - 24);
+      g.restore();
+    });
+    const f = clamp((ms - drop - 400) / 1000), ease = 1 - (1 - f) ** 3;
+    if (!f || !s.best.length) return;
+    const mid = H / 2;
+    g.save(); g.globalAlpha = .92 * ease; g.fillStyle = T.bgBottom; g.fillRect(0, 290, W, H - 430); g.restore();
+    g.fillStyle = T.text; g.globalAlpha = ease; g.font = '700 54px Newsreader, Georgia, serif'; g.fillText(source.tbr ? 'Up next' : 'Top of the shelf', W / 2, mid - 380); g.globalAlpha = 1;
+    s.best.forEach((b, i) => {
+      const t = clamp((ms - drop - 700 - i * 400) / 900), e = 1 - (1 - t) ** 3;
+      if (!t) return;
+      const x = W / 2 + (i - (s.best.length - 1) / 2) * 330, y = mid - 40 + (i % 2 ? -40 : 30) + Math.sin(ms / 600 + i) * 12;
+      g.save(); g.globalAlpha = e; g.translate(x, y + (1 - e) * 400); g.scale(Math.max(.05, Math.abs(Math.cos((1 - e) * Math.PI))), 1);
+      if (s.covers[i]) drawImageCover(g, s.covers[i], -145, -218, 290, 436);
+      else { g.fillStyle = '#9A442A'; g.fillRect(-145, -218, 290, 436); g.fillStyle = '#fff'; g.font = '600 36px Newsreader, Georgia, serif'; g.fillText(b.title, 0, 0, 260); }
+      g.fillStyle = T.text; g.font = '600 30px Inter, sans-serif'; g.fillText(b.title, 0, 275, 300);
+      if (o.ratings && typeof b.rating === 'number') { g.fillStyle = T.accent; g.fillText(`${formatStars(b.rating)} ★`, 0, 322); }
+      g.restore();
+    });
+  }
+
+  let run = 0;
+  async function openVideo(src) {
+    if (!src.books.length) return showToast('Add some books first.');
+    source = src;
+    const o = settings(), pop = el('pop');
+    const select = (name, label, options) => `<label>${label}<select name="${name}">${options.map(([v, t]) => `<option value="${v}" ${String(o[name]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    const check = (name, label) => `<label class="tline"><input type="checkbox" name="${name}" ${o[name] ? 'checked' : ''}> ${label}</label>`;
+    pop.innerHTML = `<h2 class="font-serif text-2xl font-semibold">${src.heading}</h2><canvas id="lib-canvas" style="width:100%;max-height:45vh;object-fit:contain;margin:10px 0"></canvas>
+      <form id="vid-form">${select('theme', 'Colour theme', Object.keys(WRAPPED_THEMES).map(k => [k, k[0].toUpperCase() + k.slice(1)]))}${select('format', 'Format', [[1920, '9:16 Story'], [1440, '3:4 Feed']])}
+      <label>Headline<input name="title" maxlength="40" value="${escapeHtml(o.title || '')}" placeholder="${escapeHtml(src.title)}"></label>
+      <label>Length (seconds)<input name="seconds" type="number" min="8" max="60" value="${o.seconds}"></label>
+      ${select('picks', src.tbr ? '“Up next” finale' : 'Top books finale', [[0, 'Off'], [1, '1 book'], [2, '2 books'], [3, '3 books']])}
+      <label>Footer text<input name="footerText" maxlength="60" value="${escapeHtml(o.footerText || '')}" placeholder="${escapeHtml(state.footerText || 'In My Particular Order · 2026')}"></label>
+      ${check('footer', 'Show footer')}${check('stats', 'Book and author count')}${src.tbr ? '' : check('ratings', 'Star scores')}</form>
+      <p id="lib-msg" aria-live="polite" style="font-size:13px;min-height:1.5em"></p><div class="tline" style="justify-content:flex-end"><button class="tb" data-close>Close</button><button class="tb" id="lib-replay">Replay</button><button class="tb main" id="lib-record">Export video</button></div>`;
+    if (!pop.open) pop.showModal();
+    const canvas = el('lib-canvas'), g = canvas.getContext('2d'), form = el('vid-form');
+    const read = () => {
+      const data = Object.fromEntries(new FormData(form));
+      ['stats', 'ratings', 'footer'].forEach(k => { if (form.elements[k]) data[k] = form.elements[k].checked; });
+      data.seconds = Math.max(8, Math.min(60, Number(data.seconds) || 13));
+      return { ...settings(), ...data };
+    };
+    const play = async record => {
+      const id = ++run;
+      await document.fonts.ready;
+      const s = await scene(read());
+      if (id !== run || !canvas.isConnected) return;
+      canvas.width = W; canvas.height = s.H;
+      const total = s.o.seconds * 1000, start = performance.now();
+      let recorder;
+      if (record) {
+        if (!window.MediaRecorder || !canvas.captureStream) return void (el('lib-msg').textContent = 'This browser can’t record video. Try Chrome or Safari.');
+        const type = ['video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+        const chunks = [];
+        recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 8e6 });
+        recorder.ondataavailable = e => chunks.push(e.data);
+        recorder.onstop = () => {
+          if (id !== run) return;
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob(chunks, { type }));
+          a.download = `${src.file}.${type.split('/')[1]}`; a.click();
+          el('lib-msg').textContent = 'Video saved.';
+        };
+        recorder.start();
+        el('lib-msg').textContent = `Recording ${s.o.seconds} seconds. Keep this window open.`;
+      }
+      const step = now => {
+        const ms = Math.min(total, Math.max(0, now - start));
+        const stopped = id !== run || !pop.open || !canvas.isConnected;
+        if (!stopped) frame(g, s, ms);
+        if (!stopped && ms < total) return requestAnimationFrame(step);
+        // A recording interrupted by a new preview is thrown away.
+        if (recorder?.state === 'recording') recorder.stop();
+      };
+      requestAnimationFrame(step);
+    };
+    form.onsubmit = e => e.preventDefault();
+    form.onchange = () => { state.videoOpts = { ...read(), title: '' }; saveState(); el('lib-msg').textContent = ''; play(false); };
+    el('lib-replay').onclick = () => { el('lib-msg').textContent = ''; play(false); };
+    el('lib-record').onclick = () => play(true);
+    play(false);
+  }
+  const listSource = () => {
+    const shelf = [...document.querySelectorAll('#shelf-view .vbook')].map(n => n.dataset.id);
+    const ids = shelf.length ? shelf : [...document.querySelectorAll('#ranked-list-container article[data-rank-book]')].map(c => c.dataset.rankBook);
+    const list = getActiveList();
+    return { heading: 'List shelf video', title: list.name, file: 'my-list-shelf', tbr: list.type === 'tbr', books: ids.map(id => list.books.find(b => b.id === id)).filter(Boolean).map(b => ({ ...b, cover: /^(https?:|data:image)/.test(b.coverUrl || '') ? b.coverUrl : '' })) };
+  };
+  el('view-library').insertAdjacentHTML('afterbegin', '<button type="button" class="tb main" id="lib-share" style="justify-self:end">Share library video</button>');
+  el('lib-share').onclick = () => openVideo({ heading: 'Library video', title: 'My Library', file: 'my-library', tbr: false, books: window.librarySorted || [] });
+  document.addEventListener('click', e => { if (e.target.closest('#list-video')) openVideo(listSource()); });
+  renderRankedList();
 })();
 </script>
 </body></html>
