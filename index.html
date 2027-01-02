@@ -5388,6 +5388,27 @@ body.in-library #view-library { display: grid; }
     return births[name];
   }
 
+  const LANDS = 'place_country_v1';
+  let lands = {};
+  try { lands = JSON.parse(localStorage.getItem(LANDS)) || {}; } catch (_) {}
+  async function countryOf(place) {
+    if (!(place in lands)) {
+      const page = await get(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageprops&redirects=1&titles=${encodeURIComponent(place)}`);
+      const item = Object.values(page.query?.pages || {})[0]?.pageprops?.wikibase_item;
+      const wd = 'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*';
+      let name = '';
+      if (item) {
+        const claims = (await get(`${wd}&props=claims&ids=${item}`)).entities?.[item]?.claims?.P17 || [];
+        const claim = claims.find(c => c.rank === 'preferred') || claims.at(-1);
+        const id = claim?.mainsnak?.datavalue?.value?.id;
+        if (id) name = (await get(`${wd}&props=labels&languages=en&ids=${id}`)).entities?.[id]?.labels?.en?.value || '';
+      }
+      lands[place] = name;
+      try { localStorage.setItem(LANDS, JSON.stringify(lands)); } catch (_) {}
+    }
+    return lands[place];
+  }
+
   function slides(books, name) {
     const n = v => Math.round(v).toLocaleString();
     const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
@@ -5425,8 +5446,8 @@ body.in-library #view-library { display: grid; }
       add('elder', 'Oldest author', 'Most seasoned', aged.at(-1).b.author, `about ${aged.at(-1).age}, for ${aged.at(-1).b.title}`, { author: aged.at(-1).b.author });
     }
     const authors = top(books.map(b => b.author)), genres = top(books.map(b => b.genre));
-    if (authors.length) add('author', 'Top author', 'Most read author', authors[0][0], `${authors[0][1]} of your books`, { author: authors[0][0], bars: authors });
-    if (genres.length) add('genre', 'Genres', 'Your top genre', genres[0][0], `${count(books.map(b => b.genre)).length} genres explored`, { bars: genres });
+    if (authors.length) add('author', 'Top author', 'Most read author', authors[0][0], `${authors[0][1]} of your books`, { author: authors[0][0], bars: authors, sideways: true });
+    if (genres.length) add('genre', 'Genres', 'Your top genre', genres[0][0], `${count(books.map(b => b.genre)).length} genres explored`, { bars: genres, sideways: true });
     const months = count(books.map(b => String(b.dateFinished || '').slice(0, 7))).filter(m => m[0].length === 7).sort();
     if (months.length) {
       const label = m => new Date(`${m}-15`).toLocaleString('en', { month: 'short', year: '2-digit' });
@@ -5435,7 +5456,7 @@ body.in-library #view-library { display: grid; }
     }
     if (rated.length) {
       add('favourite', 'Favourite', 'Your favourite', rated[0].title, `${formatStars(rated[0].rating)} ★`, { images: [cover(rated[0])] });
-      add('ratings', 'Average rating', 'You rated, on average,', `${mean(rated.map(b => b.rating)).toFixed(2)} ★`, 'how your stars spread', { bars: [1, 2, 3, 4, 5].map(s => [`${s}★`, rated.filter(b => Math.max(1, Math.ceil(b.rating)) === s).length]) });
+      add('ratings', 'Average rating', 'You rated, on average,', `${mean(rated.map(b => b.rating)).toFixed(2)} ★`, 'how your stars spread', { bars: [1, 2, 3, 4, 5].map(s => [s === 1 ? 'under 2★' : s === 5 ? '5★' : `${s}–${s}.75★`, rated.filter(b => Math.max(1, Math.floor(b.rating)) === s).length]) });
     }
     return out;
   }
@@ -5454,63 +5475,109 @@ body.in-library #view-library { display: grid; }
     lines.forEach((line, k) => g.fillText(line, x, y + k * size * 1.15, width));
     return y + lines.length * size * 1.15;
   }
+  // Soft-focus backdrop: shrinking then enlarging an image blurs it in every browser.
+  const blurred = new Map();
+  function backdrop(img) {
+    if (!blurred.has(img)) {
+      let c = img;
+      for (const [w, h] of [[135, 240], [36, 64], [18, 32], [72, 128], [270, 480]]) {
+        const next = document.createElement('canvas'); next.width = w; next.height = h;
+        const x = next.getContext('2d'); x.imageSmoothingQuality = 'high';
+        drawImageCover(x, c, 0, 0, w, h); c = next;
+      }
+      blurred.set(img, c);
+    }
+    return blurred.get(img);
+  }
+  function tracked(g, text, y, size, color) {
+    g.save(); g.letterSpacing = '6px';
+    const end = write(g, String(text).toUpperCase(), y, size, false, color, 880);
+    g.restore(); return end;
+  }
   function paint(canvas, slide, i, ms) {
-    const g = canvas.getContext('2d'), [a, b] = [['#9A442A', '#2E1C11'], ['#24412F', '#0F1F16'], ['#173B57', '#08182A'], ['#46264F', '#1D0E24'], ['#8A6A1F', '#33260A']][i % 5];
-    const ease = (from, len = 800) => 1 - (1 - Math.max(0, Math.min(1, (ms - from) / len))) ** 3;
-    const bg = g.createLinearGradient(0, 0, 1080, 1920); bg.addColorStop(0, a); bg.addColorStop(1, b);
-    g.fillStyle = bg; g.fillRect(0, 0, 1080, 1920);
-    g.fillStyle = 'rgba(255,255,255,.06)';
-    for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(150 + k * 420 + Math.sin(ms / 900 + k) * 30, 330 + k * 620, 260 - k * 40, 0, 7); g.fill(); }
-    write(g, state.storyHeader ?? 'My Reading Wrapped', 130, 46, true, '#fff');
-    write(g, state.storyFooter ?? 'In My Particular Order', 1840, 34, true, 'rgba(255,255,255,.65)');
+    const g = canvas.getContext('2d'), gold = '#E9CF9B';
+    const ease = (from, len = 900) => 1 - (1 - Math.max(0, Math.min(1, (ms - from) / len))) ** 3;
+    g.fillStyle = ['#2E1C16', '#13241C', '#101F2E', '#231529', '#2B2210'][i % 5]; g.fillRect(0, 0, 1080, 1920);
+    if (slide.bg) {
+      const zoom = 1.06 + Math.min(ms, 8000) / 100000;
+      g.drawImage(backdrop(slide.bg), 540 - 540 * zoom, 960 - 960 * zoom, 1080 * zoom, 1920 * zoom);
+    }
+    const shade = g.createLinearGradient(0, 0, 0, 1920);
+    [[0, .72], [.35, .52], [.7, .62], [1, .88]].forEach(([at, a]) => shade.addColorStop(at, `rgba(12,9,7,${a})`));
+    g.fillStyle = shade; g.fillRect(0, 0, 1080, 1920);
+    g.strokeStyle = 'rgba(233,207,155,.35)'; g.lineWidth = 2; g.strokeRect(44, 44, 992, 1832);
+    tracked(g, state.storyHeader ?? 'My Reading Wrapped', 138, 28, '#fff');
+    tracked(g, state.storyFooter ?? 'In My Particular Order', 1835, 22, 'rgba(255,255,255,.65)');
+    const rule = y => { g.fillStyle = gold; g.fillRect(540 - 50, y, 100, 2); };
     if (slide.tiles) {
-      const tiles = slide.tiles, cols = tiles.length > 4 ? 2 : 1, rows = Math.ceil(tiles.length / cols), h = Math.min(260, 1460 / Math.max(1, rows));
-      write(g, 'The summary', 260, 64, true, '#F2D59B');
+      const tiles = slide.tiles, rows = Math.max(1, Math.ceil(tiles.length / 2)), h = Math.min(230, 1440 / rows);
+      write(g, 'The year in books', 260, 76, true, '#fff'); rule(300);
       tiles.forEach((t, k) => {
-        const w = 960 / cols, x = 60 + (k % cols) * w, y = 320 + Math.floor(k / cols) * h;
-        g.globalAlpha = ease(k * 160);
-        g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(x + 8, y + 8, w - 16, h - 16);
-        g.font = '700 60px Newsreader, Georgia, serif';
-        const size = Math.max(26, Math.min(h * .3, 60 * (w - 60) / Math.max(1, g.measureText(t.big).width)));
-        write(g, t.label, y + h * .3, Math.min(30, h * .18), false, '#F2D59B', w - 40, x + w / 2);
-        g.font = `700 ${size}px Newsreader, serif`; g.fillStyle = '#fff'; g.fillText(t.big, x + w / 2, y + h * .72, w - 40);
-        g.globalAlpha = 1;
+        const x = k % 2 ? 560 : 90, y = 340 + Math.floor(k / 2) * h;
+        g.save(); g.globalAlpha = ease(k * 100); g.textAlign = 'left';
+        g.fillStyle = 'rgba(233,207,155,.35)'; g.fillRect(x, y, 430, 1);
+        g.fillStyle = gold; g.font = `600 ${Math.min(22, h * .17)}px Inter, sans-serif`; g.letterSpacing = '3px';
+        g.fillText(t.label.toUpperCase(), x, y + h * .32, 430); g.letterSpacing = '0px';
+        g.font = '500 56px Newsreader, Georgia, serif';
+        const size = Math.max(28, Math.min(h * .34, 56 * 430 / Math.max(1, g.measureText(t.big).width)));
+        g.font = `500 ${size}px Newsreader, Georgia, serif`; g.fillStyle = '#fff'; g.fillText(t.big, x, y + h * .74, 430);
+        g.restore();
       });
       return;
     }
     g.globalAlpha = ease(0);
-    const y0 = write(g, slide.kicker, 300, 48, false, '#F2D59B');
+    const y0 = tracked(g, slide.kicker, 290, 30, gold); rule(y0 - 4);
     const number = /^[\d,]+$/.test(slide.big) && slide.id !== 'avgyear' ? Math.round(Number(slide.big.replace(/,/g, '')) * ease(100, 1600)).toLocaleString() : slide.big;
-    let y = write(g, number, y0 + 130, slide.big.length > 12 ? 90 : 190, true, '#fff');
-    y = write(g, slide.sub, y + 10, 42, false, 'rgba(255,255,255,.85)') + 30;
+    let y = write(g, number, y0 + (slide.big.length > 12 ? 130 : 210), slide.big.length > 12 ? 92 : 200, true, '#fff');
+    y = write(g, slide.sub, y - 10, 38, false, 'rgba(255,255,255,.8)') + 40;
     g.globalAlpha = 1;
-    const pics = slide.pics || [], chartTop = slide.bars ? 1240 : 1740;
+    const pics = slide.pics || [], bars = slide.bars, bottom = 1750;
     if (pics.length) {
       const round = !!slide.author, cols = Math.min(3, pics.length), rows = Math.ceil(pics.length / cols);
-      const h = Math.min((chartTop - y - 30) / rows, pics.length === 1 ? 760 : 420), w = round ? h : Math.min(h * 2 / 3, 300);
+      const boxH = Math.min(((bars ? 1200 : bottom) - y) / rows - 30, 800), boxW = cols === 1 ? 640 : 280;
       pics.forEach((img, k) => {
-        const e = ease(500 + k * 150), x = 540 + (k % cols - (cols - 1) / 2) * (w + 30) - w / 2, top = y + Math.floor(k / cols) * h + (1 - e) * 250;
+        // Keep each cover's own shape.
+        const fit = Math.min(boxW / img.width, boxH / img.height);
+        const w = round ? Math.min(boxH, 420) : img.width * fit, h = round ? w : img.height * fit;
+        const e = ease(400 + k * 130), x = 540 + (k % cols - (cols - 1) / 2) * (boxW + 30) - w / 2;
+        const top = y + Math.floor(k / cols) * (boxH + 30) + (boxH - h) / 2 + (1 - e) * 120;
         g.save(); g.globalAlpha = e;
-        if (round) { g.beginPath(); g.arc(x + w / 2, top + h / 2, h / 2 - 10, 0, 7); g.clip(); }
-        drawImageCover(g, img, x, top + 10, w, h - 20); g.restore();
+        g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 60; g.shadowOffsetY = 30;
+        g.beginPath(); round ? g.arc(x + w / 2, top + h / 2, w / 2, 0, 7) : g.rect(x, top, w, h);
+        g.fillStyle = '#111'; g.fill(); g.shadowColor = 'transparent'; g.clip();
+        drawImageCover(g, img, x, top, w, h); g.restore();
       });
     }
-    if (slide.bars) {
-      const max = Math.max(...slide.bars.map(x => x[1]), 1), w = 920 / slide.bars.length, base = 1720;
-      const height = Math.min(560, base - (pics.length ? chartTop : y) - 60);
-      slide.bars.forEach(([label, v], k) => {
-        const h = v / max * height * ease(600 + k * 100), x = 80 + k * w;
-        g.fillStyle = '#F2D59B'; g.fillRect(x + w * .12, base - h, w * .76, h);
-        write(g, v, base - h - 16, 32, false, '#fff', w, x + w / 2);
-        write(g, String(label).length > 14 ? `${String(label).slice(0, 13)}…` : label, base + 42, Math.max(20, Math.min(30, w / 5)), false, '#fff', w - 6, x + w / 2);
+    const clip = (v, n) => String(v).length > n ? `${String(v).slice(0, n - 1)}…` : String(v);
+    if (bars && slide.sideways) {
+      const from = pics.length ? 1220 : y + 20, row = Math.min(130, (bottom - from) / bars.length);
+      const max = Math.max(...bars.map(x => x[1]), 1);
+      bars.forEach(([label, v], k) => {
+        const top = from + k * row, e = ease(500 + k * 110);
+        g.save(); g.globalAlpha = e; g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `500 ${Math.min(36, row * .34)}px Newsreader, Georgia, serif`;
+        g.fillText(clip(label, 40), 120, top + row * .42, 740);
+        g.textAlign = 'right'; g.fillStyle = gold; g.fillText(v, 960, top + row * .42);
+        g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(120, top + row * .6, 840, 6);
+        g.fillStyle = gold; g.fillRect(120, top + row * .6, 840 * v / max * e, 6);
+        g.restore();
+      });
+    } else if (bars) {
+      const max = Math.max(...bars.map(x => x[1]), 1), w = 860 / bars.length, base = 1680;
+      const height = Math.min(620, base - (pics.length ? 1200 : y) - 60);
+      g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(110, base, 860, 1);
+      bars.forEach(([label, v], k) => {
+        const h = v / max * height * ease(500 + k * 100), x = 110 + k * w, thick = Math.min(w * .5, 70);
+        g.fillStyle = gold; g.fillRect(x + (w - thick) / 2, base - h, thick, h);
+        write(g, v, base - h - 18, 34, true, '#fff', w, x + w / 2);
+        write(g, clip(label, 12), base + 46, Math.max(18, Math.min(27, w / 5)), false, 'rgba(255,255,255,.8)', w - 6, x + w / 2);
       });
     } else if (slide.tower) {
-      const total = Math.min(slide.tower, 60), h = Math.min(24, (1720 - y - 20) / total);
+      const total = Math.min(slide.tower, 60), h = Math.min(20, (bottom - y - 20) / total);
       for (let k = 0; k < total; k++) {
-        const e = ease(500 + k * 40, 500);
+        const e = ease(400 + k * 40, 500);
         if (!e) continue;
-        g.fillStyle = ['#F2D59B', '#EAE5DC', '#C98A2B', '#D96C4B'][k % 4];
-        g.fillRect(390 + (k * 37 % 50) - 25, 1720 - (k + 1) * h - (1 - e) * 400, 300 - (k * 53 % 60), h - 3);
+        g.fillStyle = [gold, '#F4EFE4', '#B98B4B', '#9A442A'][k % 4];
+        g.fillRect(400 + (k * 37 % 40) - 20, bottom - (k + 1) * h - (1 - e) * 300, 280 - (k * 53 % 50), h - 3);
       }
     }
   }
@@ -5531,19 +5598,24 @@ body.in-library #view-library { display: grid; }
       }
       if (book.author) { try { await birthYear(book.author); } catch (_) {} }
     }
-    const places = new Map();
+    const places = new Map(), countries = {};
     for (const [k, book] of books.entries()) {
       if (!box.open) return;
       wait(`Mapping settings… ${k + 1} of ${books.length}`);
       for (const name of String(book.setting || '').split(';').map(x => x.trim()).filter(Boolean)) {
         try {
           const p = await locate(name);
-          if (p) { const pin = places.get(p.name) || { ...p, titles: [] }; pin.titles.push(book.title); places.set(p.name, pin); break; }
+          if (p) { const pin = places.get(p.name) || { ...p, titles: [] }; pin.titles.push(book.title); places.set(p.name, pin);
+            const land = await countryOf(p.name).catch(() => '');
+            if (land) countries[land] = (countries[land] || 0) + 1;
+            break; }
         } catch (_) {}
       }
     }
     if (!box.open) return;
     const stats = slides(books, list.name);
+    const lands10 = Object.entries(countries).sort((a, b) => b[1] - a[1]);
+    if (lands10.length) stats.push({ id: 'countries', label: 'Countries', kicker: 'Your books took you to', big: String(lands10.length), sub: lands10.length === 1 ? 'country, by where each story is set' : 'countries, by where each story is set', bars: lands10.slice(0, 8), sideways: true });
     const deck = [...stats, { map: true }, { id: 'summary', label: 'Summary' }];
     let i = 0, map, run = 0;
     const show = async next => {
@@ -5570,7 +5642,10 @@ body.in-library #view-library { display: grid; }
       }
       const canvas = box.querySelector('canvas');
       canvas.setAttribute('aria-label', summary ? 'Summary of your reading statistics' : `${slide.kicker} ${slide.big} ${slide.sub}`);
+      const covers = books.map(b => b.coverUrl).filter(u => /^(https?:|data:image)/.test(u || ''));
       if (summary) slide.tiles = tiles(); else await prepare(slide);
+      slide.bg = slide.pics?.[0] || null;
+      for (let k = 0; !slide.bg && k < Math.min(5, covers.length); k++) slide.bg = await (pictures[covers[(i + k) % covers.length]] ||= loadCorsImage(covers[(i + k) % covers.length]));
       await document.fonts.ready;
       if (id !== run) return;
       let start = performance.now(), recorder;
