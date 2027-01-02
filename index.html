@@ -5112,7 +5112,7 @@ body.in-library #view-library { display: grid; }
   const bounce = t => { const n = 7.5625, d = 2.75; if (t < 1 / d) return n * t * t; if (t < 2 / d) return n * (t -= 1.5 / d) * t + .75; if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + .9375; return n * (t -= 2.625 / d) * t + .984375; };
   const TONES = ['#9A442A', '#24412F', '#173B57', '#46264F', '#8A6A1F', '#5C574F'];
   let source;
-  const settings = () => ({ theme: 'midnight', format: '1920', seconds: 13, picks: 3, stats: true, ratings: true, footer: true, ...(state.videoOpts || {}) });
+  const settings = () => ({ style: 'spines', theme: 'midnight', format: '1920', seconds: 13, picks: 3, stats: true, ratings: true, footer: true, ...(state.videoOpts || {}) });
 
   async function scene(o) {
     const books = source.books, H = +o.format, area = H - 500;
@@ -5121,6 +5121,10 @@ body.in-library #view-library { display: grid; }
       const get = re => css.match(re)?.[1];
       return { b, w: +get(/;width:(\d+)px/), h: +get(/;height:(\d+)px/), fill: get(/background-color:([^;]+)/), ink: get(/;color:([^;]+)/) };
     });
+    if (o.style === 'covers') await Promise.all(spines.map(async p => {
+      p.w = 140; p.h = 210;
+      p.img = /^(https?:|data:image)/.test(p.b.cover || '') ? await loadCorsImage(p.b.cover) : null;
+    }));
     // The largest scale at which every book fits between the heading and the footer.
     let scale = 3, rows;
     for (; scale > 0.3; scale -= 0.1) {
@@ -5160,11 +5164,20 @@ body.in-library #view-library { display: grid; }
       g.globalAlpha = clamp(t * 4);
       g.translate(p.x + w / 2, floor - h / 2 - (1 - bounce(t)) * 500);
       g.rotate((1 - t) * (i % 2 ? .35 : -.35));
-      g.fillStyle = p.fill; g.fillRect(-w / 2, -h / 2, w, h);
-      g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(-w / 4, -h / 2, w / 5, h);
-      g.rotate(Math.PI / 2); g.fillStyle = p.ink;
-      g.font = `600 ${Math.max(8, Math.min(w * .48, 34))}px Newsreader, Georgia, serif`;
-      g.fillText(p.b.title, 0, 0, h - 24);
+      if (p.img) drawImageCover(g, p.img, -w / 2, -h / 2, w, h);
+      else if (o.style === 'covers') {
+        g.fillStyle = p.fill; g.fillRect(-w / 2, -h / 2, w, h);
+        g.fillStyle = '#fff'; g.font = `600 ${Math.max(9, w * .13)}px Newsreader, Georgia, serif`;
+        const lines = [''];
+        p.b.title.split(' ').forEach(word => { const next = `${lines[lines.length - 1]} ${word}`.trim(); if (g.measureText(next).width > w - 10 && lines[lines.length - 1]) lines.push(word); else lines[lines.length - 1] = next; });
+        lines.slice(0, 5).forEach((line, n, all) => g.fillText(line, 0, (n - (all.length - 1) / 2) * w * .16, w - 8));
+      } else {
+        g.fillStyle = p.fill; g.fillRect(-w / 2, -h / 2, w, h);
+        g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(-w / 4, -h / 2, w / 5, h);
+        g.rotate(Math.PI / 2); g.fillStyle = p.ink;
+        g.font = `600 ${Math.max(8, Math.min(w * .48, 34))}px Newsreader, Georgia, serif`;
+        g.fillText(p.b.title, 0, 0, h - 24);
+      }
       g.restore();
     });
     const f = clamp((ms - drop - 400) / 1000), ease = 1 - (1 - f) ** 3;
@@ -5193,13 +5206,13 @@ body.in-library #view-library { display: grid; }
     const select = (name, label, options) => `<label>${label}<select name="${name}">${options.map(([v, t]) => `<option value="${v}" ${String(o[name]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
     const check = (name, label) => `<label class="tline"><input type="checkbox" name="${name}" ${o[name] ? 'checked' : ''}> ${label}</label>`;
     pop.innerHTML = `<h2 class="font-serif text-2xl font-semibold">${src.heading}</h2><canvas id="lib-canvas" style="width:100%;max-height:45vh;object-fit:contain;margin:10px 0"></canvas>
-      <form id="vid-form">${select('theme', 'Colour theme', Object.keys(WRAPPED_THEMES).map(k => [k, k[0].toUpperCase() + k.slice(1)]))}${select('format', 'Format', [[1920, '9:16 Story'], [1440, '3:4 Feed']])}
+      <form id="vid-form">${select('style', 'Books shown as', [['spines', 'Spines'], ['covers', 'Covers']])}${select('theme', 'Colour theme', Object.keys(WRAPPED_THEMES).map(k => [k, k[0].toUpperCase() + k.slice(1)]))}${select('format', 'Format', [[1920, '9:16 Story'], [1440, '3:4 Feed']])}
       <label>Headline<input name="title" maxlength="40" value="${escapeHtml(o.title || '')}" placeholder="${escapeHtml(src.title)}"></label>
       <label>Length (seconds)<input name="seconds" type="number" min="8" max="60" value="${o.seconds}"></label>
       ${select('picks', src.tbr ? '“Up next” finale' : 'Top books finale', [[0, 'Off'], [1, '1 book'], [2, '2 books'], [3, '3 books']])}
       <label>Footer text<input name="footerText" maxlength="60" value="${escapeHtml(o.footerText || '')}" placeholder="${escapeHtml(state.footerText || 'In My Particular Order · 2026')}"></label>
       ${check('footer', 'Show footer')}${check('stats', 'Book and author count')}${src.tbr ? '' : check('ratings', 'Star scores')}</form>
-      <p id="lib-msg" aria-live="polite" style="font-size:13px;min-height:1.5em"></p><div class="tline" style="justify-content:flex-end"><button class="tb" data-close>Close</button><button class="tb" id="lib-replay">Replay</button><button class="tb main" id="lib-record">Export video</button></div>`;
+      <p id="lib-msg" aria-live="polite" style="font-size:13px;min-height:1.5em"></p><div class="tline" style="justify-content:flex-end"><button class="tb" data-close>Close</button><button class="tb" id="lib-replay">Replay</button><button class="tb" id="lib-png">Save PNG</button><button class="tb main" id="lib-record">Export video</button></div>`;
     if (!pop.open) pop.showModal();
     const canvas = el('lib-canvas'), g = canvas.getContext('2d'), form = el('vid-form');
     const read = () => {
@@ -5246,6 +5259,16 @@ body.in-library #view-library { display: grid; }
     form.onchange = () => { state.videoOpts = { ...read(), title: '' }; saveState(); el('lib-msg').textContent = ''; play(false); };
     el('lib-replay').onclick = () => { el('lib-msg').textContent = ''; play(false); };
     el('lib-record').onclick = () => play(true);
+    el('lib-png').onclick = async () => {
+      const still = await scene(read()), out = document.createElement('canvas');
+      out.width = W; out.height = still.H;
+      frame(out.getContext('2d'), still, still.o.seconds * 1000 * (still.best.length ? .54 : .78)); // every book shelved
+      out.toBlob(blob => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = `${src.file}.png`; a.click();
+        el('lib-msg').textContent = 'Image saved.';
+      });
+    };
     play(false);
   }
   const listSource = () => {
@@ -5256,7 +5279,11 @@ body.in-library #view-library { display: grid; }
   };
   el('view-library').insertAdjacentHTML('afterbegin', '<button type="button" class="tb main" id="lib-share" style="justify-self:end">Share library video</button>');
   el('lib-share').onclick = () => openVideo({ heading: 'Library video', title: 'My Library', file: 'my-library', tbr: false, books: window.librarySorted || [] });
-  document.addEventListener('click', e => { if (e.target.closest('#list-video')) openVideo(listSource()); });
+  const bookType = document.querySelector('[onclick*="setWrappedMode(\'book\')"]');
+  bookType?.insertAdjacentHTML('afterend', `<button type="button" id="wrapped-shelf" class="${bookType.className}">Shelf Video</button>`);
+  const plainType = [...(bookType?.parentElement.children || [])].find(b => b.id !== 'wrapped-shelf' && b.className.includes('bg-paper'));
+  if (plainType) el('wrapped-shelf').className = plainType.className;
+  document.addEventListener('click', e => { if (e.target.closest('#list-video, #wrapped-shelf')) openVideo(listSource()); });
   renderRankedList();
 })();
 </script>
