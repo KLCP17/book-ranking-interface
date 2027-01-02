@@ -4608,6 +4608,8 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
 .seg-row select { font-size: 16px; padding: 8px 10px; border: 1px solid #E4DFD5; border-radius: 10px; background: #fff; color: #1C1B18; }
 .shelf { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 4px; row-gap: 36px; padding: 16px 14px 36px; border: 8px solid #6B4226; border-radius: 10px; box-shadow: inset 0 0 24px rgba(0,0,0,.45);
   background: repeating-linear-gradient(to bottom, transparent 0 164px, #B9824F 164px 170px, #8A5A33 170px 180px, rgba(0,0,0,.35) 180px 186px, transparent 186px 200px) 0 16px, #4A2E1C; background-origin: padding-box; }
+  .shelf.tall { background: repeating-linear-gradient(to bottom, transparent 0 244px, #B9824F 244px 250px, #8A5A33 250px 260px, rgba(0,0,0,.35) 260px 266px, transparent 266px 280px) 0 16px, #4A2E1C; column-gap: 2px; }
+.shelf.tall .slot { height: 244px; }
 .slot { height: 164px; display: flex; align-items: flex-end; flex: none; }
 .vbook { position: relative; flex: none; overflow: hidden; color: #fff; box-shadow: 2px 0 6px rgba(0,0,0,.45); transition: translate .15s; font-family: Newsreader, Georgia, serif; }
 .vbook:hover, .vbook:focus-visible { translate: 0 -8px; }
@@ -4637,7 +4639,7 @@ article[data-rank-book] > .min-w-0 > .tbr-row { grid-column: 1 / -1; }
   const seg = (name, a, b, second) => `<div class="seg" role="group" aria-label="${name}"><button type="button" class="${second ? '' : 'on'}" data-set="${name}:0">${a}</button><button type="button" class="${second ? 'on' : ''}" data-set="${name}:1">${b}</button></div>`;
   window.bookShelf = {
     on: () => !!state.shelfView,
-    html: books => `<div class="shelf">${books.map(b => `<div class="slot">${bookHTML(b)}</div>`).join('')}</div>`,
+    html: books => `<div class="shelf ${state.spines ? 'tall' : ''}">${books.map(b => `<div class="slot">${bookHTML(b)}</div>`).join('')}</div>`,
     toggles: () => seg('shelfView', 'List', 'Virtual Shelf', state.shelfView) + (state.shelfView ? seg('spines', 'Covers', 'Spines', state.spines) : ''),
     // Books glide from their old places to their new ones.
     animate(root, redraw) {
@@ -4843,7 +4845,8 @@ body.in-library #view-library { display: grid; }
 })();
 </script>
 <style>
-.vbook.spine span { font-size: inherit; white-space: normal; overflow: visible; width: auto; inset: 6px 2px; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; line-height: 1.05; }
+.vbook.spine { box-shadow: 1px 0 3px rgba(0,0,0,.45); }
+.vbook.spine span { font-size: inherit; white-space: normal; overflow: visible; width: auto; inset: 8px 1px; overflow: hidden !important; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; line-height: 1.05; }
 .grip { touch-action: none; cursor: grab; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #E4DFD5; background: #F7F5F0; }
 #lists-grid > .dragging { opacity: .6; outline: 2px dashed #9A442A; }
 </style>
@@ -4916,7 +4919,7 @@ body.in-library #view-library { display: grid; }
   };
 
   // ----- Spines: colour from the cover, size from the edition -----
-  const CACHE = 'spine_info_v1';
+  const CACHE = 'spine_info_v2';
   let cache = {};
   try { cache = JSON.parse(localStorage.getItem(CACHE)) || {}; } catch (_) {}
   const keep = (k, v) => { cache[k] = v; try { localStorage.setItem(CACHE, JSON.stringify(cache)); } catch (_) {} };
@@ -4942,7 +4945,11 @@ body.in-library #view-library { display: grid; }
       const m = String(e.physical_dimensions || '').match(/([\d.]+)\s*x\s*([\d.]+).*?(cent|cm|inch)/i);
       return m ? Math.max(+m[1], +m[2]) * (/inch/i.test(m[3]) ? 2.54 : 1) : 0;
     }).filter(h => h > 10 && h < 40).sort((a, b) => a - b);
-    return { pages: work?.number_of_pages_median || entries.find(e => e.number_of_pages)?.number_of_pages || 0, cm: heights[Math.floor(heights.length / 2)] || 0 };
+    const depths = entries.map(e => {
+      const m = String(e.physical_dimensions || '').match(/([\d.]+)\s*x\s*([\d.]+)\s*x\s*([\d.]+).*?(cent|cm|inch)/i);
+      return m ? Math.min(+m[1], +m[2], +m[3]) * (/inch/i.test(m[4]) ? 2.54 : 1) : 0;
+    }).filter(t => t > 0.5 && t < 8).sort((a, b) => a - b);
+    return { thick: depths[Math.floor(depths.length / 2)] || 0, pages: work?.number_of_pages_median || entries.find(e => e.number_of_pages)?.number_of_pages || 0, cm: heights[Math.floor(heights.length / 2)] || 0 };
   }
   async function work() {
     if (busy) return;
@@ -4961,12 +4968,15 @@ body.in-library #view-library { display: grid; }
     want(sizeKey, () => size(book));
     if (url) want(`col:${url}`, () => coverColour(url));
     const info = cache[sizeKey] || {}, rgb = url && cache[`col:${url}`];
-    const width = info.pages ? Math.round(Math.max(28, Math.min(66, 20 + info.pages / 13))) : 36;
-    const height = info.cm ? Math.round(Math.max(120, Math.min(162, 120 + (info.cm - 17) * 4.5))) : 150;
+    // One scale for both sides (10.5px per cm), so the proportions match a real book.
+    const PX = 10.5;
+    const thick = info.thick || (info.pages ? info.pages * 0.0065 + 0.4 : 2.4);
+    const width = Math.round(Math.max(20, Math.min(64, thick * PX)));
+    const height = Math.round(Math.max(180, Math.min(240, (info.cm || 21) * PX)));
     const light = rgb && rgb[0] * 0.3 + rgb[1] * 0.6 + rgb[2] * 0.1 > 150;
-    // Shrink long titles, wrapping onto a second line when one isn't enough.
-    const lines = (book.title.length * 6) > height - 12 ? 2 : 1;
-    const font = Math.max(7, Math.min(13, Math.floor((height - 14) * lines / (book.title.length * 0.52)), Math.floor((width - 4) / (lines * 1.1))));
+    // Shrink long titles; use a second line only where the spine is wide enough.
+    const lines = width >= 32 && book.title.length * 6.5 > height - 16 ? 2 : 1;
+    const font = Math.max(8, Math.min(13, Math.floor((height - 16) * lines / (book.title.length * 0.52)), Math.floor((width - 4) / (lines * 1.1))));
     return `background-color:${rgb ? `rgb(${rgb})` : fallback};color:${light ? '#1C1B18' : '#fff'};width:${width}px;height:${height}px;font-size:${font}px`;
   };
 
